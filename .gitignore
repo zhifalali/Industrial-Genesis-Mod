@@ -28,3 +28,6 @@ forge*changelog.txt
 build-log.txt
 
 build-all.log*
+
+# 构建/测试日志
+*-log.txt
