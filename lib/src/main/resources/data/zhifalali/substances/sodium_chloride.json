@@ -1,1 +1,11 @@
-{"id":"zhifalali:sodium_chloride","formula":"NaCl","phases":{"solid":{"density":2160,"cp":0.864,"melting":{"t":1074,"latent":517}},"liquid":{"density":1495,"cp":1.0,"boiling":{"t":1738,"latent":2500}},"gas":{"cp":0.86,"density_model":"ideal_gas"}},"color":"0xF0F0F0"}
+{
+  "formula": "NaCl",
+  "ionic": true,
+  "atoms": [{"k": "Na", "el": "Na"}, {"k": "Cl", "el": "Cl"}],
+  "phases": {
+    "solid":  {"density": 2160, "cp": 864, "density_model": "gt_solid",
+               "melting": {"t": 801.0, "latent": 388000},
+               "boiling": {"t": 1465.0, "latent": 3540000}},
+    "liquid": {"density": 1490, "cp": 1260}
+  }
+}

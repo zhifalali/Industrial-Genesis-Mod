@@ -1,1 +1,24 @@
-{"id":"zhifalali:ethanol","formula":"C2H6O","structure":{"type":"smiles","value":"CCO"},"phases":{"solid":{"density":1090,"cp":1.55,"melting":{"t":159,"latent":108}},"liquid":{"density":789,"cp":2.44,"boiling":{"t":351.4,"latent":846}},"gas":{"cp":1.7,"density_model":"ideal_gas"}},"saturation":{"type":"antoine","A":8.20417,"B":1642.89,"C":230.3,"range":[273,350]},"color":"0xE0F0FF","gt_material":"gtceu:ethanol"}
+{
+  "formula": "C2H6O",
+  "smiles": "CCO",
+  "atoms": [
+    {"k": "C0", "el": "C"}, {"k": "C1", "el": "C"}, {"k": "O0", "el": "O"},
+    {"k": "H0", "el": "H"}, {"k": "H1", "el": "H"}, {"k": "H2", "el": "H"},
+    {"k": "H3", "el": "H"}, {"k": "H4", "el": "H"}, {"k": "H5", "el": "H"}
+  ],
+  "bonds": [
+    {"a": "C0", "b": "C1", "order": 1},
+    {"a": "C0", "b": "H0", "order": 1},
+    {"a": "C0", "b": "H1", "order": 1},
+    {"a": "C0", "b": "H2", "order": 1},
+    {"a": "C1", "b": "H3", "order": 1},
+    {"a": "C1", "b": "H4", "order": 1},
+    {"a": "C1", "b": "O0", "order": 1},
+    {"a": "O0", "b": "H5", "order": 1}
+  ],
+  "phases": {
+    "solid":  {"density": 1050, "cp": 2200, "melting": {"t": -114.1, "latent": 108000}},
+    "liquid": {"density": 789,  "cp": 2440},
+    "gas":    {"density": 1.59, "cp": 1650, "boiling": {"t": 78.4, "latent": 841000}}
+  }
+}

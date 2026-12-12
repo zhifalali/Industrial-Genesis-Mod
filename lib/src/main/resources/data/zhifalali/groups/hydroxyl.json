@@ -1,0 +1,13 @@
+{
+  "kind": "functional",
+  "atoms": [
+    {"k": "O", "el": "O"},
+    {"k": "H", "el": "H"}
+  ],
+  "bonds": [
+    {"a": "O", "b": "H", "order": 1}
+  ],
+  "ports": [
+    {"atom": "O", "order": 1}
+  ]
+}

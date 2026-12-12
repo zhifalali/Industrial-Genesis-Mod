@@ -1,1 +1,10 @@
-{"id":"zhifalali:oxygen","formula":"O2","phases":{"gas":{"cp":0.918,"density_model":"ideal_gas"}},"color":"0xE0F0FF","gt_material":"gtceu:oxygen"}
+{
+  "formula": "O2",
+  "atoms": [{"k": "O0", "el": "O"}, {"k": "O1", "el": "O"}],
+  "bonds": [{"a": "O0", "b": "O1", "order": 2}],
+  "phases": {
+    "solid":  {"density": 1306, "cp": 1600, "melting": {"t": -218.8, "latent": 10600}},
+    "liquid": {"density": 1141, "cp": 1700},
+    "gas":    {"density": 1.429, "cp": 918, "boiling": {"t": -183.0, "latent": 213000}}
+  }
+}

@@ -1,1 +1,9 @@
-{"id":"zhifalali:tin","formula":"Sn","phases":{"solid":{"density":7310,"cp":0.227,"melting":{"t":505,"latent":59}},"liquid":{"density":6990,"cp":0.3,"boiling":{"t":2875,"latent":2960}},"gas":{"cp":0.228,"density_model":"ideal_gas"}},"glow":[800,1500,2000],"color":"0xB8B8B8","gt_material":"gtceu:tin"}
+{
+  "formula": "Sn",
+  "atoms": [{"k": "Sn", "el": "Sn"}],
+  "phases": {
+    "solid": {"density": 7310, "cp": 228, "density_model": "gt_solid",
+              "melting": {"t": 232.0, "latent": 60500},
+              "boiling": {"t": 2602.0, "latent": 2900000}}
+  }
+}

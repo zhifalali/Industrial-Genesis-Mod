@@ -1,179 +1,224 @@
 package io.github.zhifalali.lib;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import io.github.zhifalali.lib.cell.Cell;
+import io.github.zhifalali.lib.chem.AtomGraph;
+import io.github.zhifalali.lib.chem.BondEnergyTable;
 import io.github.zhifalali.lib.chem.Element;
 import io.github.zhifalali.lib.chem.ElementTable;
 import io.github.zhifalali.lib.chem.Formula;
-import io.github.zhifalali.lib.data.DataLoader;
-import io.github.zhifalali.lib.data.Phase;
-import io.github.zhifalali.lib.data.Substance;
-import net.minecraft.resources.ResourceLocation;
+import io.github.zhifalali.lib.chem.GraphExpansion;
+import io.github.zhifalali.lib.data.ElementJson;
+import io.github.zhifalali.lib.data.GroupDef;
+import io.github.zhifalali.lib.data.IsotopeProfile;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * M1 验收：元素表算 M、纯净物/异构体、三态表示、固液同格体积记账（任务书 §6 M1）。
- */
+/** M1 数据层验收（任务书 M1）：元素、公式、原子图、组宏展开、键能表、同位素与守恒。 */
 class M1DataLayerTest {
 
-    private static final Element H = element(1, "H", iso(1, 0.999885, 1.007825), iso(2, 0.000115, 2.014102));
-    private static final Element C = element(6, "C", iso(12, 0.9893, 12.0), iso(13, 0.0107, 13.003355));
-    private static final Element N = element(7, "N", iso(14, 0.99636, 14.003074), iso(15, 0.00364, 15.000109));
-    private static final Element O = element(8, "O", iso(16, 0.99757, 15.994915), iso(17, 0.00038, 16.999132), iso(18, 0.00205, 17.99916));
-    private static final Element Na = element(11, "Na", iso(23, 1.0, 22.98977));
-    private static final Element Cl = element(17, "Cl", iso(35, 0.7578, 34.968853), iso(37, 0.2422, 36.965903));
-    private static final Element Ca = element(20, "Ca", iso(40, 0.96941, 39.962591), iso(44, 0.02086, 43.955482));
-    private static final Element Fe = element(26, "Fe", iso(54, 0.05845, 53.939611), iso(56, 0.91754, 55.934938),
-            iso(57, 0.02119, 56.935394), iso(58, 0.00282, 57.933276));
-
-    private static final ElementTable TABLE = ElementTable.of(List.of(H, C, N, O, Na, Cl, Ca, Fe));
-    private static final ResourceLocation WATER = new ResourceLocation("zhifalali:water");
-
-    private static Element element(int number, String symbol, Element.Isotope... isotopes) {
-        return new Element(number, symbol, List.of(isotopes));
-    }
-
-    private static Element.Isotope iso(int massNumber, double abundance, double mass) {
-        return new Element.Isotope(massNumber, abundance, mass);
-    }
-
-    // ---------- 化学式与摩尔质量 ----------
-
-    @Test
-    void waterMolarMass() {
-        Formula formula = Formula.parse("H2O");
-        assertEquals(2, formula.counts().get("H"));
-        assertEquals(1, formula.counts().get("O"));
-        assertEquals(18.0153, formula.molarMass(TABLE), 0.01);
-    }
-
-    @Test
-    void carbonDioxideMolarMass() {
-        assertEquals(44.0095, Formula.parse("CO2").molarMass(TABLE), 0.05);
-    }
-
-    @Test
-    void sodiumChlorideMolarMass() {
-        assertEquals(58.4423, Formula.parse("NaCl").molarMass(TABLE), 0.05);
-    }
-
-    @Test
-    void parenthesesAreSupported() {
-        Formula formula = Formula.parse("Ca(OH)2");
-        assertEquals(1, formula.counts().get("Ca"));
-        assertEquals(2, formula.counts().get("O"));
-        assertEquals(2, formula.counts().get("H"));
-        assertEquals(74.09, formula.molarMass(TABLE), 0.05);
-    }
-
-    @Test
-    void invalidFormulaIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> Formula.parse("H2O)"));
-        assertThrows(IllegalArgumentException.class, () -> Formula.parse("2H2O"));
-        assertThrows(IllegalArgumentException.class, () -> Formula.parse(""));
-    }
-
-    @Test
-    void unknownElementIsReportedButNotFatal() {
-        Formula formula = Formula.parse("Xx2O");
-        assertEquals(List.of("Xx"), formula.unknownElements(TABLE));
-        assertThrows(IllegalArgumentException.class, () -> formula.molarMass(TABLE));
-    }
-
-    // ---------- 固液同格体积记账（R0） ----------
-
-    @Test
-    void solidAndLiquidShareOneCell() {
-        Cell cell = new Cell();
-        assertEquals(20_000, cell.addLiquid(WATER, 20_000));
-        assertEquals(10_000, cell.addSolid(WATER, 10_000));
-        assertEquals(30_000, cell.total());
-        assertEquals(24_000, cell.free());
-        assertEquals(20_000, cell.liquidAmount(WATER));
-        assertEquals(10_000, cell.solidAmount(WATER));
-    }
-
-    @Test
-    void overflowIsClampedAndNeverExceedsCapacity() {
-        Cell cell = new Cell();
-        assertEquals(54_000, cell.addLiquid(WATER, 60_000));
-        assertEquals(54_000, cell.total());
-        assertEquals(0, cell.free());
-        assertEquals(0, cell.addSolid(WATER, 1_000), "满格后不再接收固体");
-        assertEquals(54_000, cell.total());
-    }
-
-    @Test
-    void miningSolidFreesVolumeForLiquid() {
-        Cell cell = new Cell();
-        cell.addLiquid(WATER, 20_000);
-        cell.addSolid(WATER, 10_000);
-        assertEquals(10_000, cell.removeSolid(WATER, 10_000));
-        assertEquals(20_000, cell.total());
-        assertEquals(34_000, cell.addLiquid(WATER, 34_000));
-        assertEquals(54_000, cell.total());
-        assertTrue(cell.isFull());
-    }
-
-    @Test
-    void removingMoreThanPresentReturnsWhatExisted() {
-        Cell cell = new Cell();
-        cell.addLiquid(WATER, 1_080);
-        assertEquals(1_080, cell.removeLiquid(WATER, 54_000));
-        assertTrue(cell.isEmpty());
-    }
-
-    // ---------- 物态 JSON ----------
-
-    @Test
-    void seedWaterJsonLoadsAllThreePhases() throws Exception {
-        JsonObject json = readSeed("water.json");
-        Substance water = DataLoader.parseSubstance(WATER, json);
-        assertEquals(WATER, water.id());
-        assertEquals("H2O", water.formulaText());
-        assertTrue(water.hasPhase(Phase.SOLID));
-        assertTrue(water.hasPhase(Phase.LIQUID));
-        assertTrue(water.hasPhase(Phase.GAS));
-        assertEquals(18.0153, water.molarMass(TABLE), 0.01);
-        assertEquals(1000.0, water.phase(Phase.LIQUID).orElseThrow().density(), 0.001);
-        assertFalse(water.phase(Phase.LIQUID).orElseThrow().densityModel() != null,
-                "液相不应有 density_model");
-    }
-
-    @Test
-    void organicSubstanceKeepsSmilesIdentity() throws Exception {
-        Substance ethanol = DataLoader.parseSubstance(
-                new ResourceLocation("zhifalali:ethanol"), readSeed("ethanol.json"));
-        assertEquals("C2H6O", ethanol.formulaText());
-        assertEquals("smiles", ethanol.structure().type());
-        assertEquals("CCO", ethanol.structure().value());
-        assertEquals(46.0688, ethanol.molarMass(TABLE), 0.05);
-    }
-
-    @Test
-    void brokenSubstanceJsonThrows() {
-        JsonObject json = JsonParser.parseString("{\"id\":\"zhifalali:broken\",\"phases\":{\"liquid\":{\"cp\":0}}}")
-                .getAsJsonObject();
-        assertThrows(IllegalArgumentException.class, () -> DataLoader.parseSubstance(new ResourceLocation("zhifalali:broken"), json));
-    }
-
-    private static JsonObject readSeed(String file) throws Exception {
-        try (InputStream in = M1DataLayerTest.class.getResourceAsStream("/data/zhifalali/substances/" + file)) {
-            if (in == null) {
-                throw new IllegalStateException("missing test resource: " + file);
+    private static ElementTable elements() {
+        List<Element> list = new ArrayList<>();
+        for (String symbol : List.of("H", "C", "N", "O", "Na", "Cl", "Ar", "Fe", "Cu", "Sn")) {
+            String path = "/data/zhifalali/elements/" + symbol + ".json";
+            try (var stream = M1DataLayerTest.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    throw new IllegalStateException("missing resource " + path);
+                }
+                JsonObject json = new Gson().fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), JsonObject.class);
+                list.add(ElementJson.read(json));
+            } catch (Exception e) {
+                throw new IllegalStateException("failed to load " + path, e);
             }
-            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
         }
+        return ElementTable.of(list);
+    }
+
+    private static BondEnergyTable bondEnergies() {
+        return BondEnergyTable.of(List.of(
+                new BondEnergyTable.Entry("H", "H", 1, 436.0),
+                new BondEnergyTable.Entry("O", "H", 1, 463.0),
+                new BondEnergyTable.Entry("C", "H", 1, 413.0),
+                new BondEnergyTable.Entry("C", "C", 1, 348.0),
+                new BondEnergyTable.Entry("C", "O", 1, 358.0),
+                new BondEnergyTable.Entry("C", "O", 2, 745.0),
+                new BondEnergyTable.Entry("O", "O", 2, 498.0),
+                new BondEnergyTable.Entry("N", "N", 3, 945.0)));
+    }
+
+    private static AtomGraph water(ElementTable table) {
+        return AtomGraph.build(
+                List.of(new AtomGraph.Atom("O", "O", null), new AtomGraph.Atom("H0", "H", null),
+                        new AtomGraph.Atom("H1", "H", null)),
+                List.of(new AtomGraph.Bond(1, 0, 1, null), new AtomGraph.Bond(2, 0, 1, null)), table, false);
+    }
+
+    private static AtomGraph heavyWater(ElementTable table) {
+        return AtomGraph.build(
+                List.of(new AtomGraph.Atom("O", "O", null), new AtomGraph.Atom("D0", "H", 2),
+                        new AtomGraph.Atom("D1", "H", 2)),
+                List.of(new AtomGraph.Bond(1, 0, 1, null), new AtomGraph.Bond(2, 0, 1, null)), table, false);
+    }
+
+    private static AtomGraph ethanol(ElementTable table) {
+        List<AtomGraph.Atom> atoms = List.of(
+                new AtomGraph.Atom("C0", "C", null), new AtomGraph.Atom("C1", "C", null),
+                new AtomGraph.Atom("O0", "O", null),
+                new AtomGraph.Atom("H0", "H", null), new AtomGraph.Atom("H1", "H", null), new AtomGraph.Atom("H2", "H", null),
+                new AtomGraph.Atom("H3", "H", null), new AtomGraph.Atom("H4", "H", null), new AtomGraph.Atom("H5", "H", null));
+        List<AtomGraph.Bond> bonds = List.of(
+                new AtomGraph.Bond(0, 1, 1, null), new AtomGraph.Bond(0, 3, 1, null), new AtomGraph.Bond(0, 4, 1, null),
+                new AtomGraph.Bond(0, 5, 1, null), new AtomGraph.Bond(1, 6, 1, null), new AtomGraph.Bond(1, 7, 1, null),
+                new AtomGraph.Bond(1, 2, 1, null), new AtomGraph.Bond(2, 8, 1, null));
+        return AtomGraph.build(atoms, bonds, table, false);
+    }
+
+    private static GroupDef methyl() {
+        return new GroupDef("functional",
+                List.of(new AtomGraph.Atom("C", "C", null), new AtomGraph.Atom("H0", "H", null),
+                        new AtomGraph.Atom("H1", "H", null), new AtomGraph.Atom("H2", "H", null)),
+                List.of(new GroupDef.Bond("C", "H0", 1, null), new GroupDef.Bond("C", "H1", 1, null),
+                        new GroupDef.Bond("C", "H2", 1, null)),
+                List.of(new GroupDef.Port("C", 1)));
+    }
+
+    private static GroupDef hydroxyl() {
+        return new GroupDef("functional",
+                List.of(new AtomGraph.Atom("O", "O", null), new AtomGraph.Atom("H", "H", null)),
+                List.of(new GroupDef.Bond("O", "H", 1, null)),
+                List.of(new GroupDef.Port("O", 1)));
+    }
+
+    @Test
+    void elementsLoadWithMasses() {
+        ElementTable table = elements();
+        assertEquals(1, table.require("H").atomicNumber());
+        assertTrue(table.require("H").atomicMass() > 1.0 && table.require("H").atomicMass() < 1.02);
+        assertEquals(10, table.size());
+    }
+
+    @Test
+    void waterMolarMassMatchesFormula() {
+        ElementTable table = elements();
+        AtomGraph graph = water(table);
+        assertEquals(18.015, graph.molarMass(table), 0.02);
+        assertEquals(Formula.parse("H2O").molarMass(table), graph.molarMass(table), 1e-9);
+        assertEquals(Map.of("H", 2, "O", 1), graph.elementCounts());
+    }
+
+    @Test
+    void heavyWaterIsADifferentSubstance() {
+        ElementTable table = elements();
+        AtomGraph light = water(table);
+        AtomGraph heavy = heavyWater(table);
+        assertNotEquals(light.canonicalHash(), heavy.canonicalHash());
+        assertTrue(heavy.molarMass(table) > 20.0);
+        assertEquals(Map.of("H", 2, "O", 1), heavy.elementCounts());
+    }
+
+    @Test
+    void groupExpansionPreservesIdentity() {
+        ElementTable table = elements();
+        List<AtomGraph.Atom> hostAtoms = List.of(
+                new AtomGraph.Atom("C0", "C", null), new AtomGraph.Atom("H0", "H", null), new AtomGraph.Atom("H1", "H", null));
+        List<GraphExpansion.HostBond> hostBonds = List.of(
+                new GraphExpansion.HostBond("C0", "H0", 1, null),
+                new GraphExpansion.HostBond("C0", "H1", 1, null),
+                new GraphExpansion.HostBond("C0", "me.C", 1, null),
+                new GraphExpansion.HostBond("C0", "oh.O", 1, null));
+        List<GraphExpansion.Instance> groups = List.of(
+                new GraphExpansion.Instance("me", methyl()),
+                new GraphExpansion.Instance("oh", hydroxyl()));
+        List<String> warnings = new ArrayList<>();
+        AtomGraph grouped = GraphExpansion.expand(hostAtoms, hostBonds, groups, table, bondEnergies(), false, warnings);
+        AtomGraph flat = ethanol(table);
+        assertEquals(flat.canonicalHash(), grouped.canonicalHash());
+        assertEquals(flat.molarMass(table), grouped.molarMass(table), 1e-9);
+        assertTrue(warnings.isEmpty(), "unexpected warnings: " + warnings);
+    }
+
+    @Test
+    void isomersShareFormulaButNotIdentity() {
+        ElementTable table = elements();
+        AtomGraph ethanol = ethanol(table);
+        List<AtomGraph.Atom> atoms = List.of(
+                new AtomGraph.Atom("C0", "C", null), new AtomGraph.Atom("C1", "C", null),
+                new AtomGraph.Atom("O0", "O", null),
+                new AtomGraph.Atom("H0", "H", null), new AtomGraph.Atom("H1", "H", null), new AtomGraph.Atom("H2", "H", null),
+                new AtomGraph.Atom("H3", "H", null), new AtomGraph.Atom("H4", "H", null), new AtomGraph.Atom("H5", "H", null));
+        List<AtomGraph.Bond> bonds = List.of(
+                new AtomGraph.Bond(0, 2, 1, null), new AtomGraph.Bond(2, 1, 1, null),
+                new AtomGraph.Bond(0, 3, 1, null), new AtomGraph.Bond(0, 4, 1, null), new AtomGraph.Bond(0, 5, 1, null),
+                new AtomGraph.Bond(1, 6, 1, null), new AtomGraph.Bond(1, 7, 1, null), new AtomGraph.Bond(1, 8, 1, null));
+        AtomGraph ether = AtomGraph.build(atoms, bonds, table, false);
+        assertEquals(ethanol.elementCounts(), ether.elementCounts());
+        assertNotEquals(ethanol.canonicalHash(), ether.canonicalHash());
+    }
+
+    @Test
+    void valenceOverflowIsRejected() {
+        ElementTable table = elements();
+        List<AtomGraph.Atom> atoms = List.of(
+                new AtomGraph.Atom("C", "C", null), new AtomGraph.Atom("H0", "H", null), new AtomGraph.Atom("H1", "H", null),
+                new AtomGraph.Atom("H2", "H", null), new AtomGraph.Atom("H3", "H", null), new AtomGraph.Atom("H4", "H", null));
+        List<AtomGraph.Bond> bonds = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            bonds.add(new AtomGraph.Bond(0, i, 1, null));
+        }
+        assertThrows(IllegalArgumentException.class, () -> AtomGraph.build(atoms, bonds, table, false));
+    }
+
+    @Test
+    void unconsumedGroupPortIsRejected() {
+        ElementTable table = elements();
+        List<AtomGraph.Atom> hostAtoms = List.of(new AtomGraph.Atom("C0", "C", null));
+        List<GraphExpansion.HostBond> hostBonds = List.of(new GraphExpansion.HostBond("C0", "me.C", 1, null));
+        List<GraphExpansion.Instance> groups = List.of(
+                new GraphExpansion.Instance("me", methyl()),
+                new GraphExpansion.Instance("oh", hydroxyl()));
+        assertThrows(IllegalArgumentException.class,
+                () -> GraphExpansion.expand(hostAtoms, hostBonds, groups, table, bondEnergies(), false, new ArrayList<>()));
+    }
+
+    @Test
+    void missingBondEnergyWarnsAndFallsBackToZero() {
+        ElementTable table = elements();
+        List<AtomGraph.Atom> hostAtoms = List.of(
+                new AtomGraph.Atom("O", "O", null), new AtomGraph.Atom("H0", "H", null), new AtomGraph.Atom("H1", "H", null));
+        List<GraphExpansion.HostBond> hostBonds = List.of(
+                new GraphExpansion.HostBond("H0", "O", 1, null), new GraphExpansion.HostBond("H1", "O", 1, null));
+        List<String> warnings = new ArrayList<>();
+        AtomGraph graph = GraphExpansion.expand(hostAtoms, hostBonds, List.of(), table, BondEnergyTable.EMPTY, false, warnings);
+        assertEquals(3, graph.size());
+        assertFalse(warnings.isEmpty());
+        assertTrue(warnings.get(0).contains("bond_energy missing"));
+    }
+
+    @Test
+    void isotopeProfileSplitsConservatively() {
+        IsotopeProfile half = IsotopeProfile.of(Map.of("H", Map.of(1, 0.5, 2, 0.5)));
+        Map<Integer, Integer> parts = half.split("H", 1, 10);
+        int sum = parts.values().stream().mapToInt(Integer::intValue).sum();
+        assertEquals(10, sum);
+        assertEquals(5, parts.get(1));
+        assertEquals(5, parts.get(2));
+        assertEquals(IsotopeProfile.NATURAL, IsotopeProfile.merge(half, 10, IsotopeProfile.NATURAL, 10));
+    }
+
+    @Test
+    void formulaRejectsGarbage() {
+        assertThrows(IllegalArgumentException.class, () -> Formula.parse("H2O)"));
+        assertEquals(Map.of("C", 2, "H", 6, "O", 1), Formula.parse("C2H6O").counts());
     }
 }

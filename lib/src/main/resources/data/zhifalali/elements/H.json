@@ -1,1 +1,1 @@
-{"atomic_number":1,"symbol":"H","isotopes":[{"mass_number":1,"abundance":0.999885,"mass":1.007825},{"mass_number":2,"abundance":0.000115,"mass":2.014102}]}
+{"atomic_number": 1, "symbol": "H", "atomic_mass": 1.008, "isotopes": [{"mass_number": 1, "abundance": 0.999885, "mass": 1.007825}, {"mass_number": 2, "abundance": 0.000115, "mass": 2.014102}, {"mass_number": 3, "abundance": 0.0, "mass": 3.016049, "radioactive": true, "half_life_y": 12.32, "decay_to": "He-3"}]}

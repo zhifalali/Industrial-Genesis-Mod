@@ -1,0 +1,27 @@
+{
+  "formula": "C3H8O",
+  "smiles": "CCCO",
+  "atoms": [
+    {"k": "C0", "el": "C"}, {"k": "C1", "el": "C"}, {"k": "C2", "el": "C"}, {"k": "O0", "el": "O"},
+    {"k": "H0", "el": "H"}, {"k": "H1", "el": "H"}, {"k": "H2", "el": "H"}, {"k": "H3", "el": "H"},
+    {"k": "H4", "el": "H"}, {"k": "H5", "el": "H"}, {"k": "H6", "el": "H"}, {"k": "H7", "el": "H"}
+  ],
+  "bonds": [
+    {"a": "C0", "b": "C1", "order": 1},
+    {"a": "C1", "b": "C2", "order": 1},
+    {"a": "C2", "b": "O0", "order": 1},
+    {"a": "C0", "b": "H0", "order": 1},
+    {"a": "C0", "b": "H1", "order": 1},
+    {"a": "C0", "b": "H2", "order": 1},
+    {"a": "C1", "b": "H3", "order": 1},
+    {"a": "C1", "b": "H4", "order": 1},
+    {"a": "C2", "b": "H5", "order": 1},
+    {"a": "C2", "b": "H6", "order": 1},
+    {"a": "O0", "b": "H7", "order": 1}
+  ],
+  "phases": {
+    "liquid": {"density": 803, "cp": 2510,
+               "melting": {"t": -127.0, "latent": 43000},
+               "boiling": {"t": 97.2, "latent": 47800}}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "formula": "C2H6O",
+  "smiles": "CCO",
+  "atoms": [{"k": "C0", "el": "C"}, {"k": "H0", "el": "H"}, {"k": "H1", "el": "H"}],
+  "groups": [
+    {"k": "me", "t": "zhifalali:methyl"},
+    {"k": "oh", "t": "zhifalali:hydroxyl"}
+  ],
+  "bonds": [
+    {"a": "C0", "b": "me.C", "order": 1},
+    {"a": "C0", "b": "oh.O", "order": 1}
+  ],
+  "phases": {
+    "liquid": {"density": 789, "cp": 2440}
+  }
+}

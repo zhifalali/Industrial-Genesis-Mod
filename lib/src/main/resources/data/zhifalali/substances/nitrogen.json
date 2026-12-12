@@ -1,1 +1,10 @@
-{"id":"zhifalali:nitrogen","formula":"N2","phases":{"gas":{"cp":1.04,"density_model":"ideal_gas"}},"color":"0xD0E0FF","gt_material":"gtceu:nitrogen"}
+{
+  "formula": "N2",
+  "atoms": [{"k": "N0", "el": "N"}, {"k": "N1", "el": "N"}],
+  "bonds": [{"a": "N0", "b": "N1", "order": 3}],
+  "phases": {
+    "solid":  {"density": 1026, "cp": 1600, "melting": {"t": -210.0, "latent": 25700}},
+    "liquid": {"density": 808,  "cp": 2040},
+    "gas":    {"density": 1.251, "cp": 1040, "boiling": {"t": -196.0, "latent": 199000}}
+  }
+}

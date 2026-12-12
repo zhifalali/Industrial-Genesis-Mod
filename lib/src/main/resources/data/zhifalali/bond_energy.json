@@ -1,0 +1,13 @@
+{
+  "bonds": [
+    {"a": "H", "b": "H", "order": 1, "energy": 436.0},
+    {"a": "O", "b": "H", "order": 1, "energy": 463.0},
+    {"a": "C", "b": "H", "order": 1, "energy": 413.0},
+    {"a": "C", "b": "C", "order": 1, "energy": 348.0},
+    {"a": "C", "b": "O", "order": 1, "energy": 358.0},
+    {"a": "C", "b": "O", "order": 2, "energy": 745.0},
+    {"a": "O", "b": "O", "order": 2, "energy": 498.0},
+    {"a": "N", "b": "N", "order": 3, "energy": 945.0},
+    {"a": "Na", "b": "Cl", "order": 1, "energy": 787.0}
+  ]
+}

@@ -1,1 +1,9 @@
-{"id":"zhifalali:carbon_graphite","formula":"C","structure":{"type":"lattice","value":"graphite"},"phases":{"solid":{"density":2267,"cp":0.709}},"color":"0x303030"}
+{
+  "formula": "C",
+  "lattice": {"type": "graphite", "value": "graphite"},
+  "atoms": [{"k": "C", "el": "C"}],
+  "phases": {
+    "solid": {"density": 2260, "cp": 709, "density_model": "gt_solid",
+              "melting": {"t": 3600.0, "latent": 1200000}}
+  }
+}

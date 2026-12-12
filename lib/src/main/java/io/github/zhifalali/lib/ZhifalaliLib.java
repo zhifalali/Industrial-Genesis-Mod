@@ -30,9 +30,6 @@ public final class ZhifalaliLib {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    @Nullable
-    private static DataLoader.ReloadListener dataReloadListener;
-
     public ZhifalaliLib() {
         final IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         modBus.addListener(this::commonSetup);
@@ -48,12 +45,11 @@ public final class ZhifalaliLib {
     }
 
     private void onAddReloadListeners(final AddReloadListenerEvent event) {
-        dataReloadListener = new DataLoader.ReloadListener();
-        event.addListener(dataReloadListener);
+        event.addListener(DataLoader.get());
     }
 
     /** 当前加载到的元素表/物态表快照（未加载时为空快照）。 */
     public static DataLoader.Snapshot snapshot() {
-        return dataReloadListener == null ? DataLoader.Snapshot.EMPTY : dataReloadListener.snapshot();
+        return DataLoader.get().snapshot();
     }
 }

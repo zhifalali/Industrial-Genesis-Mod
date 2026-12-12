@@ -1,1 +1,13 @@
-{"id":"zhifalali:carbon_dioxide","formula":"CO2","phases":{"gas":{"cp":0.84,"density_model":"ideal_gas"}},"color":"0xDDDDDD","gt_material":"gtceu:carbon_dioxide"}
+{
+  "formula": "CO2",
+  "smiles": "O=C=O",
+  "atoms": [{"k": "C", "el": "C"}, {"k": "O0", "el": "O"}, {"k": "O1", "el": "O"}],
+  "bonds": [
+    {"a": "C", "b": "O0", "order": 2},
+    {"a": "C", "b": "O1", "order": 2}
+  ],
+  "phases": {
+    "solid": {"density": 1562, "cp": 851, "melting": {"t": -78.5, "latent": 184000}},
+    "gas":   {"density": 1.98, "cp": 843, "boiling": {"t": -78.5, "latent": 571000}}
+  }
+}

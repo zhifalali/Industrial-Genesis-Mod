@@ -1,0 +1,17 @@
+{
+  "formula": "D2O",
+  "atoms": [
+    {"k": "D0", "el": "H", "isotope": 2},
+    {"k": "D1", "el": "H", "isotope": 2},
+    {"k": "O",  "el": "O"}
+  ],
+  "bonds": [
+    {"a": "D0", "b": "O", "order": 1},
+    {"a": "D1", "b": "O", "order": 1}
+  ],
+  "phases": {
+    "solid":  {"density": 1016, "cp": 2100, "melting": {"t": 3.8,   "latent": 334000}},
+    "liquid": {"density": 1105, "cp": 4226},
+    "gas":    {"density": 0.9,  "cp": 2000, "boiling": {"t": 101.4, "latent": 2257000}}
+  }
+}

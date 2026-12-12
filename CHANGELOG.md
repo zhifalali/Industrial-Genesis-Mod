@@ -22,6 +22,6 @@
 - 新增 `chem`：`Element`（同位素丰度加权平均质量）、`ElementTable`、`Formula`（括号递归下降解析 + 摩尔质量）
 - 新增 `data`：`Phase`/`PhaseData`/`Substance`（三相物性、Antoine 饱和曲线、SMILES 身份串）、`SubstanceJson`/`ElementJson`、`SubstanceRegistry`、`DataLoader`（资源包加载 + 逐文件告警 + 服务端重载监听）
 - 新增 `cell/Cell`：固液同格、`Σu ≤ 54,000` 不变量、部分接收/抽取
-- 新增种子数据：12 元素 + 12 纯物质（water/iron/copper/tin/oxygen/nitrogen/argon/carbon_dioxide/sodium_chloride/ethanol/dimethyl_ether/carbon_graphite）
+- 新增种子数据：**1–118 全部元素**（`atomic_mass` 必填、`isotopes` 可选，放射性标注 half_life/decay_to）+ 12 纯物质（water/iron/copper/tin/oxygen/nitrogen/argon/carbon_dioxide/sodium_chloride/ethanol/dimethyl_ether/carbon_graphite）
 - 新增 JUnit5：`M1DataLayerTest`（摩尔质量、括号公式、未知元素告警、固液记账、种子 JSON 解析）
 - 入口 `ZhifalaliLib` 注册 `AddReloadListenerEvent`，暴露 `ZhifalaliLib.snapshot()`

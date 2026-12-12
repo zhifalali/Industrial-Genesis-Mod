@@ -1,8 +1,8 @@
 package io.github.zhifalali.lib.data;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.zhifalali.lib.chem.BondEnergyTable;
 import io.github.zhifalali.lib.chem.Element;
 import io.github.zhifalali.lib.chem.ElementTable;
 import io.github.zhifalali.lib.log.Log;
@@ -13,8 +13,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import javax.annotation.Nullable;
-import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,138 +24,173 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * 元素表与物态表的数据驱动加载（任务书 M1 / R12）。
+ * 数据包加载：elements → bond_energy → groups → substances，顺序不可换。
  *
- * <p>目录约定：{@code data/<ns>/elements/<symbol>.json}、{@code data/<ns>/substances/<id>.json}。
- * 任一文件解析失败只记告警并跳过，绝不阻断其它文件或崩溃（M1 验收）。</p>
+ * <p>任何一条坏数据只记错误并跳过，不把整包打崩（R12.2）。</p>
  */
-public final class DataLoader {
+public final class DataLoader implements PreparableReloadListener {
 
-    private static final String ELEMENTS_DIR = "elements";
-    private static final String SUBSTANCES_DIR = "substances";
+    public static final ResourceLocation ROOT = new ResourceLocation("zhifalali", "data");
+    private static final String NS = "zhifalali";
+    private static final String PREFIX = "data/";
+    private static final DataLoader INSTANCE = new DataLoader();
 
-    private DataLoader() {
-    }
+    private volatile Snapshot snapshot = Snapshot.empty();
 
-    /** 一次加载的不可变快照。 */
-    public record Snapshot(ElementTable elements, SubstanceRegistry substances, List<String> warnings) {
-
-        public static final Snapshot EMPTY = new Snapshot(ElementTable.EMPTY, SubstanceRegistry.EMPTY, List.of());
-
-        public Snapshot {
-            warnings = List.copyOf(warnings);
-        }
-
-        public boolean hasWarnings() {
-            return !warnings.isEmpty();
-        }
-    }
-
-    /** 从资源包读取全部元素与物质。 */
-    public static Snapshot load(ResourceManager resources) {
-        List<String> warnings = new ArrayList<>();
-        List<Element> elements = new ArrayList<>();
-
-        for (Map.Entry<ResourceLocation, Resource> entry : resources
-                .listResources(ELEMENTS_DIR, id -> id.getPath().endsWith(".json")).entrySet()) {
-            ResourceLocation id = entry.getKey();
-            try (InputStream in = entry.getValue().open()) {
-                elements.add(ElementJson.read(readObject(in)));
-            } catch (Exception e) {
-                warnings.add(ELEMENTS_DIR + "/" + id + ": " + e.getMessage());
-                Log.warn("跳过元素 {}：{}", id, e.getMessage());
-            }
-        }
-
-        ElementTable table = ElementTable.of(elements);
-        Map<ResourceLocation, Substance> substances = new LinkedHashMap<>();
-
-        for (Map.Entry<ResourceLocation, Resource> entry : resources
-                .listResources(SUBSTANCES_DIR, id -> id.getPath().endsWith(".json")).entrySet()) {
-            ResourceLocation file = entry.getKey();
-            try (InputStream in = entry.getValue().open()) {
-                JsonObject json = readObject(in);
-                ResourceLocation id = substanceId(file, json);
-                if (substances.containsKey(id)) {
-                    warnings.add("duplicate substance id " + id + " (from " + file + ")，后者覆盖前者");
-                }
-                Substance substance = SubstanceJson.read(id, json);
-                List<String> unknown = substance.unknownElements(table);
-                if (!unknown.isEmpty()) {
-                    warnings.add("substance " + id + " 引用了元素表缺失的元素 " + unknown);
-                }
-                substances.put(id, substance);
-            } catch (Exception e) {
-                warnings.add(SUBSTANCES_DIR + "/" + file + ": " + e.getMessage());
-                Log.warn("跳过物质 {}：{}", file, e.getMessage());
-            }
-        }
-
-        for (String warning : warnings) {
-            Log.warn(warning);
-        }
-        Log.stage("M1", "加载完成: 元素 {} 个, 物质 {} 个, 告警 {} 条",
-                table.size(), substances.size(), warnings.size());
-        return new Snapshot(table, SubstanceRegistry.of(substances), warnings);
-    }
-
-    /** 供单元测试：只解析一份元素 JSON。 */
-    public static Element parseElement(JsonObject json) {
-        return ElementJson.read(json);
-    }
-
-    /** 供单元测试：只解析一份物质 JSON。 */
-    public static Substance parseSubstance(ResourceLocation id, JsonObject json) {
-        return SubstanceJson.read(id, json);
-    }
-
-    private static JsonObject readObject(InputStream in) {
-        JsonElement element = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-        if (!element.isJsonObject()) {
-            throw new IllegalArgumentException("root must be a JSON object");
-        }
-        return element.getAsJsonObject();
+    public static DataLoader get() {
+        return INSTANCE;
     }
 
     @Nullable
-    private static ResourceLocation substanceId(ResourceLocation file, JsonObject json) {
-        JsonElement explicit = json.get("id");
-        if (explicit == null || explicit.isJsonNull()) {
-            String path = file.getPath();
-            int slash = path.lastIndexOf('/');
-            String name = slash >= 0 ? path.substring(slash + 1) : path;
-            if (name.endsWith(".json")) {
-                name = name.substring(0, name.length() - 5);
-            }
-            return new ResourceLocation(file.getNamespace(), name);
-        }
-        return ResourceLocation.tryParse(explicit.getAsString());
+    public GroupRegistry groups() {
+        return snapshot.groups;
     }
 
-    /**
-     * 服务端重载监听：{@code AddReloadListenerEvent} 里注册。
-     *
-     * <p>1.20.1：{@code reload(PreparationBarrier, ResourceManager, ProfilerFiller, ProfilerFiller, Executor, Executor)}。</p>
-     */
-    public static final class ReloadListener extends PreparableReloadListener {
+    public ElementTable elements() {
+        return snapshot.elements;
+    }
 
-        private volatile Snapshot snapshot = Snapshot.EMPTY;
+    public BondEnergyTable bondEnergies() {
+        return snapshot.bondEnergies;
+    }
 
-        public Snapshot snapshot() {
-            return snapshot;
+    public SubstanceRegistry substances() {
+        return snapshot.registry;
+    }
+
+    public List<String> errors() {
+        return snapshot.errors;
+    }
+
+    /** 当前快照（未加载完成时是空快照）。 */
+    public Snapshot snapshot() {
+        return snapshot;
+    }
+
+    @Override
+    public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager manager,
+                                          ProfilerFiller prepareProfiler, ProfilerFiller reloadProfiler,
+                                          Executor backgroundExecutor, Executor gameExecutor) {
+        return CompletableFuture.supplyAsync(() -> load(manager), backgroundExecutor)
+                .thenCompose(barrier::wait)
+                .thenAcceptAsync(snap -> {
+                    this.snapshot = snap;
+                    for (String error : snap.errors) {
+                        Log.warn("数据错误: " + error);
+                    }
+                    Log.info("数据载入完成: 元素 " + snap.elements.size() + ", 物质 " + snap.registry.size()
+                            + ", 警告 " + snap.errors.size());
+                }, gameExecutor);
+    }
+
+    private static Snapshot load(ResourceManager manager) {
+        Map<ResourceLocation, Resource> resources = manager.listResources(PREFIX + NS,
+                path -> path.getPath().endsWith(".json"));
+        List<ResourceLocation> elementIds = new ArrayList<>();
+        List<ResourceLocation> substanceIds = new ArrayList<>();
+        List<ResourceLocation> groupIds = new ArrayList<>();
+        ResourceLocation bondEnergyId = null;
+        Map<ResourceLocation, Resource> byId = new LinkedHashMap<>();
+        for (Map.Entry<ResourceLocation, Resource> entry : resources.entrySet()) {
+            ResourceLocation fileId = entry.getKey();
+            String path = fileId.getPath();
+            if (!fileId.getNamespace().equals(NS) || !path.startsWith(PREFIX + NS + "/")) {
+                continue;
+            }
+            String rel = path.substring((PREFIX + NS + "/").length());
+            if (rel.endsWith(".json")) {
+                rel = rel.substring(0, rel.length() - ".json".length());
+            }
+            ResourceLocation id = new ResourceLocation(NS, PREFIX + NS + "/" + rel);
+            byId.put(id, entry.getValue());
+            if (rel.startsWith("elements/")) {
+                elementIds.add(id);
+            } else if (rel.startsWith("substances/")) {
+                substanceIds.add(id);
+            } else if (rel.startsWith("groups/")) {
+                groupIds.add(id);
+            } else if (rel.equals("bond_energy")) {
+                bondEnergyId = id;
+            }
         }
 
-        @Override
-        public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources,
-                                              ProfilerFiller preparationProfiler, ProfilerFiller reloadProfiler,
-                                              Executor backgroundExecutor, Executor gameExecutor) {
-            return CompletableFuture
-                    .supplyAsync(() -> load(resources), backgroundExecutor)
-                    .thenCompose(barrier::wait)
-                    .thenAccept(loaded -> {
-                        this.snapshot = loaded;
-                        Log.stage("M1", "数据重载完成：{} 物质", loaded.substances().size());
-                    });
+        List<String> errors = new ArrayList<>();
+        List<Element> elementsList = new ArrayList<>();
+        for (ResourceLocation id : elementIds) {
+            JsonObject json = read(byId.get(id), id, errors);
+            if (json == null) {
+                continue;
+            }
+            try {
+                elementsList.add(ElementJson.read(json));
+            } catch (RuntimeException e) {
+                errors.add("元素 " + id + ": " + e.getMessage());
+            }
+        }
+        ElementTable elements = ElementTable.of(elementsList);
+
+        BondEnergyTable bondEnergies = BondEnergyTable.EMPTY;
+        if (bondEnergyId != null) {
+            JsonObject json = read(byId.get(bondEnergyId), bondEnergyId, errors);
+            if (json != null) {
+                try {
+                    bondEnergies = BondEnergyTable.of(BondEnergyJson.read(json));
+                } catch (RuntimeException e) {
+                    errors.add("bond_energy: " + e.getMessage());
+                }
+            }
+        } else {
+            errors.add("缺少 data/zhifalali/bond_energy.json，键能将缺省为 0");
+        }
+
+        Map<ResourceLocation, GroupDef> groupDefs = new LinkedHashMap<>();
+        for (ResourceLocation id : groupIds) {
+            JsonObject json = read(byId.get(id), id, errors);
+            if (json == null) {
+                continue;
+            }
+            try {
+                groupDefs.put(id, GroupJson.read(id, json));
+            } catch (RuntimeException e) {
+                errors.add("组 " + id + ": " + e.getMessage());
+            }
+        }
+        GroupRegistry groups = GroupRegistry.of(groupDefs);
+
+        Map<ResourceLocation, Substance> substances = new LinkedHashMap<>();
+        for (ResourceLocation id : substanceIds) {
+            JsonObject json = read(byId.get(id), id, errors);
+            if (json == null) {
+                continue;
+            }
+            try {
+                substances.put(id, SubstanceJson.read(id, json, elements, groups, bondEnergies, errors));
+            } catch (RuntimeException e) {
+                errors.add("物质 " + id + ": " + e.getMessage());
+            }
+        }
+        return new Snapshot(elements, bondEnergies, groups, SubstanceRegistry.of(substances), errors);
+    }
+
+    @Nullable
+    private static JsonObject read(@Nullable Resource resource, ResourceLocation id, List<String> errors) {
+        if (resource == null) {
+            return null;
+        }
+        try (Reader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (Exception e) {
+            errors.add("读取 " + id + " 失败: " + e.getMessage());
+            return null;
+        }
+    }
+
+    public record Snapshot(ElementTable elements, BondEnergyTable bondEnergies, GroupRegistry groups,
+                           SubstanceRegistry registry, List<String> errors) {
+
+        public static Snapshot empty() {
+            return new Snapshot(ElementTable.EMPTY, BondEnergyTable.EMPTY, GroupRegistry.EMPTY,
+                    SubstanceRegistry.EMPTY, new ArrayList<>());
         }
     }
 }

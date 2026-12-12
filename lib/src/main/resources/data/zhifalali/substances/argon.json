@@ -1,1 +1,9 @@
-{"id":"zhifalali:argon","formula":"Ar","phases":{"gas":{"cp":0.52,"density_model":"ideal_gas"}},"color":"0xE8E8FF"}
+{
+  "formula": "Ar",
+  "atoms": [{"k": "Ar", "el": "Ar"}],
+  "phases": {
+    "solid":  {"density": 1623, "cp": 1000, "melting": {"t": -189.3, "latent": 26800}},
+    "liquid": {"density": 1394, "cp": 1120},
+    "gas":    {"density": 1.784, "cp": 520, "boiling": {"t": -185.8, "latent": 161000}}
+  }
+}
