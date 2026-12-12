@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="zhifalali_solid"
+version="${file.jarVersion}"
+displayName="zhifalali's Solid"
+description='''固体内容：游离/固定两态、铸模成型、沉降堆积（R16）'''
+
+[[dependencies.zhifalali_solid]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,48)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.zhifalali_solid]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.zhifalali_solid]]
+    modId="zhifalali_lib"
+    mandatory=true
+    versionRange="[0.1,0.2)"
+    ordering="AFTER"
+    side="BOTH"
