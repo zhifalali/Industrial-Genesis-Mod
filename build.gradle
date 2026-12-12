@@ -181,6 +181,9 @@ tasks.named('jar', Jar).configure {
 
     // This is the preferred method to reobfuscate your jar file
     finalizedBy 'reobfJar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude '**/*.map', '**/source/**', '**/*.dirty', '.gradle/**'
+
 }
 
 // However if you are in a multi-project build, dev time needs unobfed jar files, so you can delay the obfuscation until publishing by doing:
@@ -204,5 +207,5 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
-    options.release = 17        // 用 JDK 21 工具链运行，但产物保持 Java 17 字节码（1.20.1 要求）
+    options.release = 17        // 用 JDK 21 工具链运行，产物保持 Java 17 字节码（1.20.1 要求）
 }
