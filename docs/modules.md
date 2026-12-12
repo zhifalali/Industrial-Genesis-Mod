@@ -50,4 +50,4 @@ compat/build/libs/zhifalali_compat-0.1.0.jar
 └ src/main/resources/assets/<mod_id>/lang/{en_us,zh_cn}.json
 ```
 
-实现阶段按里程碑往各模块里填代码：M1–M2 在 `lib`，M3/M5–M8 在 `fluid`，M11 在 `solid`，M10 在 `chem`，集成在 `compat`。
+实现阶段按里程碑往各模块里填代码（v1.25 重排后）：M1 物质/三态/R0 记账、M2 单格内核、M3 沉降、M4 视觉在 `lib`；M5 溶液、M7 熔融、M10–M13 海洋/群系/气体/爆炸在 `fluid`；M6 固体在 `solid`；M9 有机在 `chem`；M8 接口在 `compat`；M14 跨模块。M7 的简单化学（盐水蒸发/锈蚀/燃烧）放 `fluid`。

@@ -1,0 +1,1 @@
+{"id":"zhifalali:sodium_chloride","formula":"NaCl","phases":{"solid":{"density":2160,"cp":0.864,"melting":{"t":1074,"latent":517}},"liquid":{"density":1495,"cp":1.0,"boiling":{"t":1738,"latent":2500}},"gas":{"cp":0.86,"density_model":"ideal_gas"}},"color":"0xF0F0F0"}

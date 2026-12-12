@@ -1,7 +1,9 @@
 package io.github.zhifalali.lib;
 
 import com.mojang.logging.LogUtils;
+import io.github.zhifalali.lib.data.DataLoader;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
@@ -10,12 +12,12 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 
+import javax.annotation.Nullable;
+
 /**
  * zhifalali's Lib —— 离散流体引擎入口。
  *
- * <p>本类只做骨架初始化：注册事件总线、装载 COMMON 配置、打印启动标记。
- * 具体引擎（<code>u</code> 单位、54,000 u/格、60 级渲染、分层协议）按
- * <code>IG-FLUID-MOD-TASK.md</code> 的 M1–M2 逐步落地。</p>
+ * <p>本类负责骨架初始化：事件总线、COMMON 配置、启动标记，以及 M1 的元素表/物态表重载监听。</p>
  */
 @Mod(ZhifalaliLib.MOD_ID)
 public final class ZhifalaliLib {
@@ -28,16 +30,30 @@ public final class ZhifalaliLib {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
+    @Nullable
+    private static DataLoader.ReloadListener dataReloadListener;
+
     public ZhifalaliLib() {
         final IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         modBus.addListener(this::commonSetup);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         MinecraftForge.EVENT_BUS.register(this);
+        MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(() -> LOGGER.info(
                 "[zhifalali][boot] {} {} loaded (cMax={}, tickBudget={}, gasDiffusion={})",
                 MOD_ID, VERSION, Config.C_MAX.get(), Config.TICK_BUDGET.get(), Config.GAS_DIFFUSION.get()));
+    }
+
+    private void onAddReloadListeners(final AddReloadListenerEvent event) {
+        dataReloadListener = new DataLoader.ReloadListener();
+        event.addListener(dataReloadListener);
+    }
+
+    /** 当前加载到的元素表/物态表快照（未加载时为空快照）。 */
+    public static DataLoader.Snapshot snapshot() {
+        return dataReloadListener == null ? DataLoader.Snapshot.EMPTY : dataReloadListener.snapshot();
     }
 }

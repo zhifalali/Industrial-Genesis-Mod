@@ -1,0 +1,1 @@
+{"id":"zhifalali:carbon_dioxide","formula":"CO2","phases":{"gas":{"cp":0.84,"density_model":"ideal_gas"}},"color":"0xDDDDDD","gt_material":"gtceu:carbon_dioxide"}

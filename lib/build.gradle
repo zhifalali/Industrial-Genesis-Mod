@@ -1,1 +1,9 @@
 // zhifalali_lib：引擎与数据契约本体，不依赖其他模块。
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

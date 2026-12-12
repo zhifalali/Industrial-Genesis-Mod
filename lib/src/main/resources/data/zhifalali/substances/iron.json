@@ -1,0 +1,1 @@
+{"id":"zhifalali:iron","formula":"Fe","phases":{"solid":{"density":7874,"cp":0.449,"melting":{"t":1811,"latent":247}},"liquid":{"density":6980,"cp":0.82,"boiling":{"t":3134,"latent":6090}},"gas":{"cp":0.449,"density_model":"ideal_gas"}},"glow":[800,1500,2000],"color":"0xC8C8C8","gt_material":"gtceu:iron"}

@@ -1,0 +1,1 @@
+{"id":"zhifalali:dimethyl_ether","formula":"C2H6O","structure":{"type":"smiles","value":"COC"},"phases":{"solid":{"density":990,"cp":1.3,"melting":{"t":131,"latent":78}},"liquid":{"density":713,"cp":2.2,"boiling":{"t":248.15,"latent":467}},"gas":{"cp":1.6,"density_model":"ideal_gas"}},"color":"0xE8F0FF"}

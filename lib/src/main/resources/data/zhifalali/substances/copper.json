@@ -1,0 +1,1 @@
+{"id":"zhifalali:copper","formula":"Cu","phases":{"solid":{"density":8960,"cp":0.385,"melting":{"t":1357,"latent":205}},"liquid":{"density":8020,"cp":0.5,"boiling":{"t":2835,"latent":4730}},"gas":{"cp":0.385,"density_model":"ideal_gas"}},"glow":[800,1500,2000],"color":"0xB87333","gt_material":"gtceu:copper"}
