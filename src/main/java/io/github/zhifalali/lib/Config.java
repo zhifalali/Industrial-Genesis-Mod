@@ -1,0 +1,79 @@
+package io.github.zhifalali.lib;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+import org.apache.commons.lang3.tuple.Pair;
+
+/**
+ * COMMON 配置：对应任务书 §7.2 的 {@code config/zhifalali_lib-common.toml} 字段。
+ * 默认值取自附录 B（R1/R3/R10/R11 的默认参数）。
+ */
+public final class Config {
+
+    public static final ForgeConfigSpec SPEC;
+    public static final Config INSTANCE;
+
+    /** 世界层浓度上限（附录 B：0.15）。 */
+    public static final ForgeConfigSpec.DoubleValue C_MAX;
+    /** 污染半衰期，分钟（附录 B：30 min）。 */
+    public static final ForgeConfigSpec.IntValue DECAY_HALF_LIFE;
+    /** 每 tick 结算上限（附录 B：2048 格）。 */
+    public static final ForgeConfigSpec.IntValue TICK_BUDGET;
+    /** 打开 Embeddium 兼容路径；不兼容时降级为整格显示。 */
+    public static final ForgeConfigSpec.BooleanValue EMBEDDIUM_COMPAT;
+    /** 气体扩散系数，格/10 tick（附录 B：0.02–0.1）。 */
+    public static final ForgeConfigSpec.DoubleValue GAS_DIFFUSION;
+    /** 爆炸缩放（附录 B：0.1–2.0）。 */
+    public static final ForgeConfigSpec.DoubleValue EXPLOSION_SCALE;
+    /** 是否允许爆炸破坏方块与掉落物品。 */
+    public static final ForgeConfigSpec.BooleanValue GRIEFING;
+
+    static {
+        final Pair<Config, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(Config::new);
+        INSTANCE = specPair.getLeft();
+        SPEC = specPair.getRight();
+
+        C_MAX = INSTANCE.cMax;
+        DECAY_HALF_LIFE = INSTANCE.decayHalfLife;
+        TICK_BUDGET = INSTANCE.tickBudget;
+        EMBEDDIUM_COMPAT = INSTANCE.embeddiumCompat;
+        GAS_DIFFUSION = INSTANCE.gasDiffusion;
+        EXPLOSION_SCALE = INSTANCE.explosionScale;
+        GRIEFING = INSTANCE.griefing;
+    }
+
+    private final ForgeConfigSpec.DoubleValue cMax;
+    private final ForgeConfigSpec.IntValue decayHalfLife;
+    private final ForgeConfigSpec.IntValue tickBudget;
+    private final ForgeConfigSpec.BooleanValue embeddiumCompat;
+    private final ForgeConfigSpec.DoubleValue gasDiffusion;
+    private final ForgeConfigSpec.DoubleValue explosionScale;
+    private final ForgeConfigSpec.BooleanValue griefing;
+
+    private Config(final ForgeConfigSpec.Builder builder) {
+        builder.comment("zhifalali's Lib 通用设置").push("engine");
+
+        this.cMax = builder
+                .comment("世界层浓度上限（0–1）")
+                .defineInRange("cMax", 0.15D, 0.0D, 1.0D);
+        this.decayHalfLife = builder
+                .comment("污染半衰期（分钟），只对无限水生效")
+                .defineInRange("decayHalfLife", 30, 1, 1440);
+        this.tickBudget = builder
+                .comment("每 tick 最多结算的格数（流体与气体共享）")
+                .defineInRange("tickBudget", 2048, 64, 65536);
+        this.embeddiumCompat = builder
+                .comment("启用 Embeddium 兼容渲染路径；关闭则退回整格显示")
+                .define("embeddiumCompat", true);
+        this.gasDiffusion = builder
+                .comment("气体扩散系数，格/10 tick")
+                .defineInRange("gasDiffusion", 0.05D, 0.0D, 0.5D);
+        this.explosionScale = builder
+                .comment("爆炸能量缩放（0.1–2.0）")
+                .defineInRange("explosionScale", 1.0D, 0.1D, 2.0D);
+        this.griefing = builder
+                .comment("爆炸是否破坏方块、掉落物品")
+                .define("griefing", true);
+
+        builder.pop();
+    }
+}

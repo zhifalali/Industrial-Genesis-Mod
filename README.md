@@ -1,29 +1,72 @@
+# zhifalali's Lib
 
-Installation information
-=======
+> Industrial Genesis 的流体引擎核心（`zhifalali_lib`）。离散 60 级水位、整数组分混合、熔融金属、气体相、数据驱动相态表。
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
+- Minecraft **1.20.1** / Forge **47.4.16**
+- Java 17（Gradle toolchain）
+- 许可证：MIT
+- 当前版本：**0.1.0**（M0 探针 / M1 内核阶段，尚未实现流体行为）
 
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
+## 这是什么
 
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
+本仓库是 **Industrial Genesis 整合包**自研模组的工程骨架。按设计文档，模组拆成 5 个 jar + 1 个数据包，共享同一套数据契约：
 
-Mapping Names:
-============
-The MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
+| 显示名 | mod id | 职责 |
+|---|---|---|
+| **zhifalali's Lib** | `zhifalali_lib` | 引擎：`u` 单位、chunk capability 存储、分层协议、相态表、渲染算法 |
+| zhifalali's Fluid | `zhifalali_fluid` | 液相 + 气体 + 熔融/合金、海洋列场、群系预设 |
+| zhifalali's Solid | `zhifalali_solid` | 固体两态、铸模、沉降堆积 |
+| zhifalali's Chemistry | `zhifalali_chem` | 有机拼积木、实验室容器与反应 |
+| zhifalali's Integrations | `zhifalali_compat` | GTCEu / Create / AE2 / Embeddium 软联动 |
 
-MDG Legacy:
-==========
-This template uses [ModDevGradle Legacy](https://github.com/neoforged/ModDevGradle). Documentation can be found [here](https://github.com/neoforged/ModDevGradle/blob/main/LEGACY.md).
+规则：内容模块只依赖 lib，互不依赖；lib 不内嵌具体反应模板或群系表。当前仓库只搭建了 `zhifalali_lib` 的骨架，其余模块按里程碑逐个加入。
 
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+核心约定（摘自设计文档）：
+
+- 1 整格 = **54,000 u**，整数运算，不出现浮点；
+- 渲染 60 级离散，`900 u = 1 px`，不做平滑插值；
+- 世界数据存 chunk capability（NBT 键 `zhifalali:cells`），只写非默认格；
+- 所有跨格转移执行质量守恒断言（`debug` 配置开启时）。
+
+## 目录
+
+```
+src/main/java/io/github/zhifalali/lib/
+├ ZhifalaliLib.java    @Mod 入口：事件总线、COMMON 配置
+└ Config.java          cMax / decayHalfLife / tickBudget / embeddiumCompat / gasDiffusion / explosionScale / griefing
+src/main/resources/
+├ META-INF/mods.toml   Forge 元数据（gtceu / create / ae2 为软依赖）
+├ assets/zhifalali/lang/{en_us,zh_cn}.json
+└ pack.mcmeta
+```
+
+## 构建
+
+```powershell
+# 需要 JDK 17（Gradle toolchain 会自动拉取）；本机可用 JBR 21 运行 Gradle
+$env:JAVA_HOME = "G:\Desktop\Industrial Genesis\java\jbr"
+.\gradlew.bat build
+```
+
+产物：`build/libs/zhifalali_lib-0.1.0.jar`，体积纪律要求 **< 300 KB**。
+
+本地调试：
+
+```powershell
+.\gradlew.bat runClient
+```
+
+## 整合包侧
+
+整合包只引用 jar，不带源码：
+
+- `mods/zhifalali_lib-<ver>.jar`
+- `config/zhifalali_lib-common.toml`（首次启动生成）
+
+## 文档
+
+设计文档与里程碑（M0–M13）见整合包仓库里的 `IG-FLUID-MOD-TASK.md`。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

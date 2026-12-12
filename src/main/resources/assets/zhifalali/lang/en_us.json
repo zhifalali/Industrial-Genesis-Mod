@@ -1,0 +1,11 @@
+{
+  "itemGroup.zhifalali": "Zhifalali's Lib",
+  "zhifalali.config.engine": "Engine",
+  "zhifalali.config.cMax": "Max world concentration",
+  "zhifalali.config.decayHalfLife": "Pollution half-life (min)",
+  "zhifalali.config.tickBudget": "Tick budget (cells/tick)",
+  "zhifalali.config.embeddiumCompat": "Embeddium compatibility",
+  "zhifalali.config.gasDiffusion": "Gas diffusion (cells/10 ticks)",
+  "zhifalali.config.explosionScale": "Explosion scale",
+  "zhifalali.config.griefing": "Explosions break blocks"
+}

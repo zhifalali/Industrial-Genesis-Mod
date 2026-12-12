@@ -1,0 +1,11 @@
+{
+  "itemGroup.zhifalali": "Zhifalali's Lib",
+  "zhifalali.config.engine": "引擎",
+  "zhifalali.config.cMax": "世界层浓度上限",
+  "zhifalali.config.decayHalfLife": "污染半衰期（分钟）",
+  "zhifalali.config.tickBudget": "每 tick 结算上限（格）",
+  "zhifalali.config.embeddiumCompat": "Embeddium 兼容",
+  "zhifalali.config.gasDiffusion": "气体扩散（格/10 tick）",
+  "zhifalali.config.explosionScale": "爆炸缩放",
+  "zhifalali.config.griefing": "爆炸破坏方块"
+}
