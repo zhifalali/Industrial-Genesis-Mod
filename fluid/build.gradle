@@ -1,0 +1,4 @@
+// fluid：内容模块，只依赖 lib（任务书 §1），与同层模块零依赖。
+dependencies {
+    implementation project(':lib')
+}

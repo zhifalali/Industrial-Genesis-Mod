@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="zhifalali_compat"
+version="${mod_version}"
+displayName="zhifalali's Integrations"
+description='''适配层：GTCEu / Create / AE2 / Embeddium 软联动'''
+
+[[dependencies.zhifalali_compat]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,48)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.zhifalali_compat]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.zhifalali_compat]]
+    modId="zhifalali_lib"
+    mandatory=true
+    versionRange="[0.1,0.2)"
+    ordering="AFTER"
+    side="BOTH"
