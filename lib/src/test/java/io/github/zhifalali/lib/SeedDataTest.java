@@ -10,6 +10,7 @@ import io.github.zhifalali.lib.chem.Element;
 import io.github.zhifalali.lib.chem.ElementTable;
 import io.github.zhifalali.lib.chem.Formula;
 import io.github.zhifalali.lib.chem.GraphExpansion;
+import io.github.zhifalali.lib.core.Units;
 import io.github.zhifalali.lib.data.ElementJson;
 import io.github.zhifalali.lib.data.GroupDef;
 import org.junit.jupiter.api.Test;
@@ -141,5 +142,15 @@ class SeedDataTest {
         Map<String, Integer> counts = new LinkedHashMap<>(graph.elementCounts());
         assertEquals(Map.of("H", 2, "O", 1), counts);
         assertEquals(2, deuteriumMass);
+    }
+
+    @Test
+    void dataFileTemperaturesAreCelsiusAndConversionIsKelvin() {
+        assertEquals(273.15, Units.celsiusToKelvin(0.0), 1e-9);
+        assertEquals(373.15, Units.celsiusToKelvin(100.0), 1e-9);
+        assertEquals(1811.15, Units.celsiusToKelvin(1538.0), 1e-9);
+        JsonObject water = readJson("/data/zhifalali/substances/water.json").getAsJsonObject("phases");
+        assertEquals(0.0, water.getAsJsonObject("solid").getAsJsonObject("melting").get("t").getAsDouble(), 1e-9);
+        assertEquals(100.0, water.getAsJsonObject("gas").getAsJsonObject("boiling").get("t").getAsDouble(), 1e-9);
     }
 }

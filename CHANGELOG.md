@@ -25,3 +25,4 @@
 - 新增种子数据：**1–118 全部元素**（`atomic_mass` 必填、`isotopes` 可选，放射性标注 half_life/decay_to）+ 12 纯物质（water/iron/copper/tin/oxygen/nitrogen/argon/carbon_dioxide/sodium_chloride/ethanol/dimethyl_ether/carbon_graphite）
 - 新增 JUnit5：`M1DataLayerTest`（摩尔质量、括号公式、未知元素告警、固液记账、种子 JSON 解析）
 - 入口 `ZhifalaliLib` 注册 `AddReloadListenerEvent`，暴露 `ZhifalaliLib.snapshot()`
+- 温度口径统一：数据文件（JSON）用 °C（与附录 C 一致），加载时由 `Units.celsiusToKelvin` 转 K 存入 `PhaseData`；Antoine 系数与其适用温区按原表 °C 域保存

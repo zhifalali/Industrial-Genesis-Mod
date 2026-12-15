@@ -23,6 +23,15 @@ public final class Units {
     /** 低于此值视为排空（附录 B：u < 1,080）。 */
     public static final int DRAIN_THRESHOLD = 1_080;
 
+    /** 摄氏度 → 开尔文。数据文件（JSON）一律写 °C，引擎内部一律用 K。 */
+    public static double celsiusToKelvin(double celsius) {
+        return celsius + 273.15;
+    }
+
+    /** 开尔文 → 摄氏度（展示、回写数据文件时用）。 */
+    public static double kelvinToCelsius(double kelvin) {
+        return kelvin - 273.15;
+    }
     private Units() {
     }
 

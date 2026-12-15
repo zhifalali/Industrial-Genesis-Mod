@@ -5,9 +5,9 @@ package io.github.zhifalali.lib.data;
  *
  * @param density            密度 kg/m³；气相的密度由 {@link #densityModel()} 决定，此值可为 0
  * @param heatCapacity       比热 J/(g·K)
- * @param meltingTemperature 熔点 K（仅固相有）
+ * @param meltingTemperature 熔点 K（仅固相有；由加载器从数据文件的 °C 转换，见 {@link io.github.zhifalali.lib.core.Units#celsiusToKelvin}）
  * @param meltingLatent      熔化潜热 J/g（仅固相有）
- * @param boilingTemperature 沸点 K（仅液相有）
+ * @param boilingTemperature 沸点 K（仅液相有；同样由 °C 转换）
  * @param boilingLatent      汽化潜热 J/g（仅液相有）
  * @param densityModel       气相密度模型，如 {@code ideal_gas}；其余相为 null
  */

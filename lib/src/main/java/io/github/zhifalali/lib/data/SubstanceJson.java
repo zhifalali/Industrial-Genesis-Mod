@@ -8,6 +8,7 @@ import io.github.zhifalali.lib.chem.BondEnergyTable;
 import io.github.zhifalali.lib.chem.ElementTable;
 import io.github.zhifalali.lib.chem.Formula;
 import io.github.zhifalali.lib.chem.GraphExpansion;
+import io.github.zhifalali.lib.core.Units;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ import java.util.Map;
  * {@code substances/<id>.json} 解析（任务书 R12.2 / R13.1）。
  *
  * <p>物质 = 原子图：宿主原子 {@code atoms} + 宿主键 {@code bonds} + 组宏 {@code groups}。
- * 组宏展开交给 {@link GraphExpansion}（纯逻辑、可单测）。温度字段与任务书附录一致，单位 °C。</p>
+ * 组宏展开交给 {@link GraphExpansion}（纯逻辑、可单测）。数据文件里的温度沿用任务书附录的 °C；加载时统一 +273.15 转成 K 存入 {@link PhaseData}（引擎内部一律 K）。</p>
  */
 public final class SubstanceJson {
 
@@ -80,6 +81,8 @@ public final class SubstanceJson {
             throw new IllegalArgumentException("substance " + id + " has no phase data");
         }
 
+        // 饱和蒸气压：Antoine 常数表惯用 °C 域（log10 P = A - B/(C + t°C)），此处原样保存 a/b/c 与适用温区；
+        // 引擎按 K 计算时应代入 (T_K - 273.15)，勿把 a/b/c/range 当 K 用。
         Substance.Saturation saturation = null;
         if (json.has("saturation")) {
             JsonObject antoine = requireObject(json.getAsJsonObject("saturation"), "antoine");
@@ -137,14 +140,14 @@ public final class SubstanceJson {
         Double meltingL = null;
         if (json.has("melting")) {
             JsonObject m = json.getAsJsonObject("melting");
-            meltingT = m.get("t").getAsDouble();
+            meltingT = Units.celsiusToKelvin(m.get("t").getAsDouble());
             meltingL = m.has("latent") ? m.get("latent").getAsDouble() : 0.0;
         }
         Double boilingT = null;
         Double boilingL = null;
         if (json.has("boiling")) {
             JsonObject b = json.getAsJsonObject("boiling");
-            boilingT = b.get("t").getAsDouble();
+            boilingT = Units.celsiusToKelvin(b.get("t").getAsDouble());
             boilingL = b.has("latent") ? b.get("latent").getAsDouble() : 0.0;
         }
         String densityModel = json.has("density_model")
