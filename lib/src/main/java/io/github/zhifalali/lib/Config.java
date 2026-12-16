@@ -12,6 +12,8 @@ public final class Config {
     public static final ForgeConfigSpec SPEC;
     public static final Config INSTANCE;
 
+    /** 量纲倍率 S（§17）：默认 1；所有体积/级数/热物性由 UnitScale 派生。 */
+    public static final ForgeConfigSpec.IntValue UNIT_SCALE;
     /** 世界层浓度上限（附录 B：0.15）。 */
     public static final ForgeConfigSpec.DoubleValue C_MAX;
     /** 污染半衰期，分钟（附录 B：30 min）。 */
@@ -32,6 +34,7 @@ public final class Config {
         INSTANCE = specPair.getLeft();
         SPEC = specPair.getRight();
 
+        UNIT_SCALE = INSTANCE.unitScale;
         C_MAX = INSTANCE.cMax;
         DECAY_HALF_LIFE = INSTANCE.decayHalfLife;
         TICK_BUDGET = INSTANCE.tickBudget;
@@ -41,6 +44,7 @@ public final class Config {
         GRIEFING = INSTANCE.griefing;
     }
 
+    private final ForgeConfigSpec.IntValue unitScale;
     private final ForgeConfigSpec.DoubleValue cMax;
     private final ForgeConfigSpec.IntValue decayHalfLife;
     private final ForgeConfigSpec.IntValue tickBudget;
@@ -52,6 +56,9 @@ public final class Config {
     private Config(final ForgeConfigSpec.Builder builder) {
         builder.comment("zhifalali's Lib 通用设置").push("engine");
 
+        this.unitScale = builder
+                .comment("量纲倍率 S（默认 1）：格边长 60S、容量 216000*S^3 u；S>=4 将显著增加内存/算力开销")
+                .defineInRange("unitScale", 1, 1, Integer.MAX_VALUE);
         this.cMax = builder
                 .comment("世界层浓度上限（0–1）")
                 .defineInRange("cMax", 0.15D, 0.0D, 1.0D);

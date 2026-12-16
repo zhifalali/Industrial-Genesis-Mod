@@ -4,7 +4,7 @@
 
 | 工程 | mod id | 显示名 | 负责内容 | 依赖 |
 |---|---|---|---|---|
-| `lib/` | `zhifalali_lib` | zhifalali's Lib | 引擎 / 数据契约 / 命名 / 动态注册（R0、R5、R8、R12、R17、R18） | 无 |
+| `lib/` | `zhifalali_lib` | zhifalali's Lib | 引擎 / 数据契约 / 命名 / 动态注册（R0、R2、R5、R12、R17、R18；M2 内核已落地） | 无 |
 | `fluid/` | `zhifalali_fluid` | zhifalali's Fluid | 液相 + 气体 + 熔融（R8/R9/R10/R14/R16） | `lib` |
 | `solid/` | `zhifalali_solid` | zhifalali's Solid | 固体两态、铸模、沉降堆积（R16） | `lib` |
 | `chem/` | `zhifalali_chem` | zhifalali's Chemistry | 有机拼积木、实验室、反应模板（R13） | `lib` |
@@ -21,18 +21,18 @@
 多工程结构，根 `build.gradle` 用 `subprojects {}` 共享 ForgeGradle 配置，各模块只声明自己的 id 与依赖：
 
 ```
-gradlew build                 # 产出 5 个 jar
+gradlew build --offline       # 产出 5 个同版本 jar
 gradlew :lib:runClient        # 只有 lib 生成 run 配置
 ```
 
 产物：
 
 ```
-build/libs/zhifalali_lib-0.1.0.jar
-fluid/build/libs/zhifalali_fluid-0.1.0.jar
-solid/build/libs/zhifalali_solid-0.1.0.jar
-chem/build/libs/zhifalali_chem-0.1.0.jar
-compat/build/libs/zhifalali_compat-0.1.0.jar
+lib/build/libs/zhifalali_lib-0.2.0.jar
+fluid/build/libs/zhifalali_fluid-0.2.0.jar
+solid/build/libs/zhifalali_solid-0.2.0.jar
+chem/build/libs/zhifalali_chem-0.2.0.jar
+compat/build/libs/zhifalali_compat-0.2.0.jar
 ```
 
 注意：
@@ -51,3 +51,5 @@ compat/build/libs/zhifalali_compat-0.1.0.jar
 ```
 
 实现阶段按里程碑往各模块里填代码（v1.25 重排后）：M1 物质/三态/R0 记账、M2 单格内核、M3 沉降、M4 视觉在 `lib`；M5 溶液、M7 熔融、M10–M13 海洋/群系/气体/爆炸在 `fluid`；M6 固体在 `solid`；M9 有机在 `chem`；M8 接口在 `compat`；M14 跨模块。M7 的简单化学（盐水蒸发/锈蚀/燃烧）放 `fluid`。
+
+截至 **0.2.0（2026-12-17）**，`lib` 已包含配置化量纲、M1 数据层与纯 Java 的 M2 更新内核（`io.github.zhifalali.lib.sim`）；M2 的边界与协议见 [simulation-kernel.md](simulation-kernel.md)。其余四个内容模块仍只有独立的 `@Mod` 空壳和构建配置，等各自里程碑填充。

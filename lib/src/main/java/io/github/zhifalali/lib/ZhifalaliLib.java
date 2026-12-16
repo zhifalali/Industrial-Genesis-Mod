@@ -1,6 +1,7 @@
 package io.github.zhifalali.lib;
 
 import com.mojang.logging.LogUtils;
+import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.data.DataLoader;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
@@ -26,7 +27,7 @@ public final class ZhifalaliLib {
     public static final String MOD_ID = "zhifalali_lib";
 
     /** 版本号与 gradle.properties 的 mod_version 同步维护。 */
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -39,9 +40,16 @@ public final class ZhifalaliLib {
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
+        var unitScale = UnitScale.of(Config.UNIT_SCALE.get());
+        if (unitScale.requiresHighScaleWarning()) {
+            LOGGER.warn("[zhifalali][boot] unitScale={} makes cell capacity {} u / side {} px; "
+                            + "memory and tick cost will rise sharply (S>=4 warning only)",
+                    unitScale.scale(), unitScale.cellCapacity(), unitScale.sideLength());
+        }
         event.enqueueWork(() -> LOGGER.info(
-                "[zhifalali][boot] {} {} loaded (cMax={}, tickBudget={}, gasDiffusion={})",
-                MOD_ID, VERSION, Config.C_MAX.get(), Config.TICK_BUDGET.get(), Config.GAS_DIFFUSION.get()));
+                "[zhifalali][boot] {} {} loaded (unitScale={}, capacity={}, cMax={}, tickBudget={}, gasDiffusion={})",
+                MOD_ID, VERSION, unitScale.scale(), unitScale.cellCapacity(),
+                Config.C_MAX.get(), Config.TICK_BUDGET.get(), Config.GAS_DIFFUSION.get()));
     }
 
     private void onAddReloadListeners(final AddReloadListenerEvent event) {

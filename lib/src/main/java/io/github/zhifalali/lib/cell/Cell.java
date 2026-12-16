@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * 单格流体内容（任务书 R0 v1.25 定稿）：液体与固体同处一格，各占 u。
  *
- * <p>一格总体积恒为 {@link Units#CELL_CAPACITY}，{@code Σ液体u + Σ固体u ≤ 54,000}，
+ * <p>一格总体积恒为 {@link Units#CELL_CAPACITY}（默认 216,000），
+ * {@code Σ液体u + Σ固体u ≤ 容量}，
  * 余量即空气/未占用。所有加减都按整数 u 结算，任何操作后不变量恒成立。</p>
  */
 public final class Cell {
@@ -138,7 +139,7 @@ public final class Cell {
         return removed;
     }
 
-    /** 不变量：无负数、无零值、总量不超容量（M1 验收：≤ 54,000 恒成立）。 */
+    /** 不变量：无负数、无零值、总量不超容量（默认量纲 216,000 u）。 */
     private void checkInvariant() {
         int total = 0;
         for (int amount : liquid.values()) {
