@@ -24,6 +24,8 @@ public final class Config {
     public static final ForgeConfigSpec.BooleanValue EMBEDDIUM_COMPAT;
     /** 气体扩散系数，格/10 tick（附录 B：0.02–0.1）。 */
     public static final ForgeConfigSpec.DoubleValue GAS_DIFFUSION;
+    /** R17 竖直分层重力系数 k_g（附录 B：默认 1.0，范围 [-1,1]；0 关闭，负值反向）。 */
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_SCALE;
     /** 爆炸缩放（附录 B：0.1–2.0）。 */
     public static final ForgeConfigSpec.DoubleValue EXPLOSION_SCALE;
     /** 是否允许爆炸破坏方块与掉落物品。 */
@@ -40,6 +42,7 @@ public final class Config {
         TICK_BUDGET = INSTANCE.tickBudget;
         EMBEDDIUM_COMPAT = INSTANCE.embeddiumCompat;
         GAS_DIFFUSION = INSTANCE.gasDiffusion;
+        GRAVITY_SCALE = INSTANCE.gravityScale;
         EXPLOSION_SCALE = INSTANCE.explosionScale;
         GRIEFING = INSTANCE.griefing;
     }
@@ -50,6 +53,7 @@ public final class Config {
     private final ForgeConfigSpec.IntValue tickBudget;
     private final ForgeConfigSpec.BooleanValue embeddiumCompat;
     private final ForgeConfigSpec.DoubleValue gasDiffusion;
+    private final ForgeConfigSpec.DoubleValue gravityScale;
     private final ForgeConfigSpec.DoubleValue explosionScale;
     private final ForgeConfigSpec.BooleanValue griefing;
 
@@ -74,6 +78,9 @@ public final class Config {
         this.gasDiffusion = builder
                 .comment("气体扩散系数，格/10 tick")
                 .defineInRange("gasDiffusion", 0.05D, 0.0D, 0.5D);
+        this.gravityScale = builder
+                .comment("R17 竖直分层重力系数 k_g（[-1,1]，默认 1）：0 关闭，负值反向，绝对值<1 线性放慢")
+                .defineInRange("gravityScale", 1.0D, -1.0D, 1.0D);
         this.explosionScale = builder
                 .comment("爆炸能量缩放（0.1–2.0）")
                 .defineInRange("explosionScale", 1.0D, 0.1D, 2.0D);
