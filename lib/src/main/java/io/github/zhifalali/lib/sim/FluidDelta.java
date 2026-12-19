@@ -17,18 +17,22 @@ public record FluidDelta(long amount, Map<String, Long> solutes) {
 
     public FluidDelta {
         Objects.requireNonNull(solutes, "solutes");
-        TreeMap<String, Long> copy = new TreeMap<>();
-        for (Map.Entry<String, Long> entry : solutes.entrySet()) {
-            String key = Objects.requireNonNull(entry.getKey(), "solute id");
-            if (key.isBlank()) {
-                throw new IllegalArgumentException("solute id must not be blank");
+        if (solutes.isEmpty()) {
+            solutes = Collections.emptyMap();
+        } else {
+            TreeMap<String, Long> copy = new TreeMap<>();
+            for (Map.Entry<String, Long> entry : solutes.entrySet()) {
+                String key = Objects.requireNonNull(entry.getKey(), "solute id");
+                if (key.isBlank()) {
+                    throw new IllegalArgumentException("solute id must not be blank");
+                }
+                Long value = Objects.requireNonNull(entry.getValue(), "solute amount");
+                if (value != 0) {
+                    copy.put(key, value);
+                }
             }
-            Long value = Objects.requireNonNull(entry.getValue(), "solute amount");
-            if (value != 0) {
-                copy.put(key, value);
-            }
+            solutes = Collections.unmodifiableMap(copy);
         }
-        solutes = Collections.unmodifiableMap(copy);
     }
 
     public static FluidDelta of(long amount, Map<String, Long> solutes) {
@@ -51,8 +55,12 @@ public record FluidDelta(long amount, Map<String, Long> solutes) {
 
     public FluidDelta plus(FluidDelta other) {
         Objects.requireNonNull(other, "other");
+        long newAmount = Math.addExact(amount, other.amount());
+        if (other.solutes().isEmpty()) {
+            return new FluidDelta(newAmount, solutes);
+        }
         TreeMap<String, Long> merged = new TreeMap<>(solutes);
-        for (Map.Entry<String, Long> entry : other.solutes.entrySet()) {
+        for (Map.Entry<String, Long> entry : other.solutes().entrySet()) {
             long value = Math.addExact(merged.getOrDefault(entry.getKey(), 0L), entry.getValue());
             if (value == 0) {
                 merged.remove(entry.getKey());
@@ -60,10 +68,13 @@ public record FluidDelta(long amount, Map<String, Long> solutes) {
                 merged.put(entry.getKey(), value);
             }
         }
-        return new FluidDelta(Math.addExact(amount, other.amount), merged);
+        return new FluidDelta(newAmount, merged);
     }
 
     public FluidDelta negate() {
+        if (solutes.isEmpty()) {
+            return new FluidDelta(Math.negateExact(amount), Map.of());
+        }
         TreeMap<String, Long> negated = new TreeMap<>();
         for (Map.Entry<String, Long> entry : solutes.entrySet()) {
             negated.put(entry.getKey(), Math.negateExact(entry.getValue()));

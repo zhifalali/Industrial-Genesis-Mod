@@ -35,14 +35,33 @@ public final class UpdateEngine {
     private final Set<CellPos> pendingApply = new LinkedHashSet<>();
 
     private static final class Runtime {
+        final CellPos pos;
         PhaseCell contents;
         final Inbox inbox = new Inbox();
         boolean direction;
+        /** 本拍拍初读数缓存（dispatch 内用 stamp 区分是否已记录）。 */
+        long openingAmount;
+        int openingStamp;
+        /** 6 个方向的邻格坐标按需缓存，避免每拍重复分配 CellPos。 */
+        final CellPos[] neighbors = new CellPos[6];
 
-        Runtime(PhaseCell contents) {
+        Runtime(CellPos pos, PhaseCell contents) {
+            this.pos = pos;
             this.contents = contents;
         }
+
+        CellPos neighbor(Direction direction) {
+            int i = direction.ordinal();
+            CellPos n = neighbors[i];
+            if (n == null) {
+                n = pos.neighbor(direction);
+                neighbors[i] = n;
+            }
+            return n;
+        }
     }
+
+    private int dispatchStamp;
 
     public UpdateEngine(UnitScale scale) {
         this.scale = Objects.requireNonNull(scale, "scale");
@@ -58,7 +77,7 @@ public final class UpdateEngine {
         if (cells.containsKey(pos)) {
             throw new IllegalArgumentException("Cell already exists at " + pos);
         }
-        cells.put(pos, new Runtime(PhaseCell.empty(scale, solventId)));
+        cells.put(pos, new Runtime(pos, PhaseCell.empty(scale, solventId)));
         markDirtyWithNeighbors(pos);
     }
 
@@ -71,7 +90,7 @@ public final class UpdateEngine {
         }
         Runtime runtime = cells.get(pos);
         if (runtime == null) {
-            cells.put(pos, new Runtime(contents));
+            cells.put(pos, new Runtime(pos, contents));
         } else {
             runtime.contents = contents;
         }
@@ -82,8 +101,50 @@ public final class UpdateEngine {
         return cells.containsKey(pos);
     }
 
+    /** 不存在返回 null（热路径用，避免 Optional 分配）。 */
+    public PhaseCell cellOrNull(CellPos pos) {
+        Runtime runtime = cells.get(Objects.requireNonNull(pos, "pos"));
+        return runtime == null ? null : runtime.contents;
+    }
+
     public int cellCount() {
         return cells.size();
+    }
+
+    /** 当前全部 cell 坐标的不可变副本（按插入顺序）。 */
+    public Set<CellPos> positions() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(cells.keySet()));
+    }
+
+    /** 移除一个 cell（区块卸载用），同时清理 dirty 与待应用标记；返回移除前的快照记录。 */
+    public Optional<UpdateSnapshot.CellSnapshot> removeCell(CellPos pos) {
+        Objects.requireNonNull(pos, "pos");
+        Runtime runtime = cells.get(pos);
+        if (runtime == null) {
+            return Optional.empty();
+        }
+        UpdateSnapshot.CellSnapshot snapshot = describe(pos, runtime);
+        cells.remove(pos);
+        dirty.remove(pos);
+        pendingApply.remove(pos);
+        return Optional.of(snapshot);
+    }
+
+    /** 以快照恢复单格；不额外标脏，按快照恢复 inbox/A/dirty；该格已存在则拒绝。 */
+    public void putSnapshotCell(CellPos pos, UpdateSnapshot.CellSnapshot cell) {
+        Objects.requireNonNull(pos, "pos");
+        Objects.requireNonNull(cell, "cell");
+        if (cells.containsKey(pos)) {
+            throw new IllegalArgumentException("Cell already exists at " + pos);
+        }
+        Runtime runtime = runtimeFrom(pos, cell);
+        cells.put(pos, runtime);
+        if (cell.dirty()) {
+            dirty.add(pos);
+        }
+        if (!runtime.inbox.isEmpty()) {
+            pendingApply.add(pos);
+        }
     }
 
     public PhaseCell requireCell(CellPos pos) {
@@ -151,11 +212,14 @@ public final class UpdateEngine {
         if (!cells.containsKey(pos)) {
             return;
         }
+        Runtime runtime = cells.get(pos);
+        if (runtime == null) {
+            return;
+        }
         dirty.add(pos);
         for (Direction direction : Direction.values()) {
-            CellPos neighbor = pos.neighbor(direction);
-            if (cells.containsKey(neighbor)) {
-                dirty.add(neighbor);
+            if (cells.containsKey(runtime.neighbor(direction))) {
+                dirty.add(runtime.neighbor(direction));
             }
         }
     }
@@ -166,6 +230,14 @@ public final class UpdateEngine {
 
     public Set<CellPos> dirtyCells() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(dirty));
+    }
+
+    /** 只读遍历当前脏格（不复制集合）；回调内不得修改引擎。 */
+    public void forEachDirty(java.util.function.Consumer<CellPos> action) {
+        Objects.requireNonNull(action, "action");
+        for (CellPos pos : dirty) {
+            action.accept(pos);
+        }
     }
 
     public InboxSnapshot inbox(CellPos pos) {
@@ -221,11 +293,19 @@ public final class UpdateEngine {
         }
 
         // 本拍所有比较用拍初读数；扣账则用发送者当前（本拍已扣过）的 live 值。
-        Map<CellPos, Long> opening = new HashMap<>();
+        // 拍初读数存在 Runtime 上用 stamp 标记，避免每拍为 7N 个邻格分配 HashMap/装箱。
+        int stamp = ++dispatchStamp;
+        if (stamp == 0) {
+            stamp = ++dispatchStamp; // 溢出回绕后旧 stamp 不能与新 stamp 相等（旧值已被 0 覆盖）
+            for (Runtime runtime : cells.values()) {
+                runtime.openingStamp = 0;
+            }
+        }
         for (CellPos pos : work) {
             Runtime runtime = cells.get(pos);
-            if (runtime != null) {
-                opening.put(pos, runtime.contents.liquid().amount());
+            if (runtime != null && runtime.openingStamp != stamp) {
+                runtime.openingAmount = runtime.contents.liquid().amount();
+                runtime.openingStamp = stamp;
             }
         }
         for (CellPos pos : work) {
@@ -234,30 +314,33 @@ public final class UpdateEngine {
                 continue;
             }
             for (Direction direction : Direction.values()) {
-                CellPos neighbor = pos.neighbor(direction);
-                Runtime neighborRuntime = cells.get(neighbor);
-                if (neighborRuntime != null && !opening.containsKey(neighbor)) {
-                    opening.put(neighbor, neighborRuntime.contents.liquid().amount());
+                Runtime neighborRuntime = cells.get(runtime.neighbor(direction));
+                if (neighborRuntime != null && neighborRuntime.openingStamp != stamp) {
+                    neighborRuntime.openingAmount = neighborRuntime.contents.liquid().amount();
+                    neighborRuntime.openingStamp = stamp;
                 }
             }
         }
 
         for (CellPos pos : work) {
             Runtime sender = cells.get(pos);
-            if (sender == null) {
+            if (sender == null || sender.openingStamp != stamp) {
                 continue;
             }
-            Long ownStartValue = opening.get(pos);
-            if (ownStartValue == null) {
-                continue;
-            }
-            long ownStart = ownStartValue;
+            long ownStart = sender.openingAmount;
             long remainingBudget = scale.uPerLevel();
             boolean sentAny = false;
+            FluidCell senderLiquid = sender.contents.liquid();
+            boolean pureSender = senderLiquid.solutes().isEmpty();
+            long available = senderLiquid.amount();
+            if (available <= 0) {
+                continue;
+            }
 
-            List<Outgoing> candidates = new ArrayList<>(Direction.values().length);
+            Outgoing[] candidates = new Outgoing[6];
+            int candidateCount = 0;
             for (Direction direction : Direction.values()) {
-                CellPos neighborPos = pos.neighbor(direction);
+                CellPos neighborPos = sender.neighbor(direction);
                 Runtime receiver = cells.get(neighborPos);
                 if (receiver == null || receiver == sender) {
                     continue;
@@ -265,21 +348,20 @@ public final class UpdateEngine {
                 if (!receiver.contents.solventId().equals(sender.contents.solventId())) {
                     continue;
                 }
-                Long neighborStartValue = opening.get(neighborPos);
-                if (neighborStartValue == null || ownStart <= neighborStartValue) {
+                if (receiver.openingStamp != stamp || ownStart <= receiver.openingAmount) {
                     continue;
                 }
-                long want = (ownStart - neighborStartValue) / 2; // 差 1 u 不强动，避免来回颤动
+                long want = (ownStart - receiver.openingAmount) / 2; // 差 1 u 不强动，避免来回颤动
                 if (want > 0) {
-                    candidates.add(new Outgoing(direction, neighborPos, receiver, want));
+                    candidates[candidateCount++] = new Outgoing(direction, neighborPos, receiver, want);
                 }
             }
 
             // 同一拍有多个可流方向时按“缺额 + 预算”公平轮分，避免枚举方向靠前的邻格独吞预算。
-            while (remainingBudget > 0 && !candidates.isEmpty()
-                    && sender.contents.liquid().amount() > 0) {
+            while (remainingBudget > 0 && candidateCount > 0 && available > 0) {
                 int eligible = 0;
-                for (Outgoing outgoing : candidates) {
+                for (int i = 0; i < candidateCount; i++) {
+                    Outgoing outgoing = candidates[i];
                     if (outgoing.remainingWant > 0 && freeFor(outgoing.receiver) > 0) {
                         eligible++;
                     }
@@ -289,10 +371,11 @@ public final class UpdateEngine {
                 }
                 long fairShare = Math.max(1L, remainingBudget / eligible);
                 boolean progressed = false;
-                for (Outgoing outgoing : candidates) {
-                    if (remainingBudget <= 0 || sender.contents.liquid().amount() <= 0) {
+                for (int i = 0; i < candidateCount; i++) {
+                    if (remainingBudget <= 0 || available <= 0) {
                         break;
                     }
+                    Outgoing outgoing = candidates[i];
                     if (outgoing.remainingWant <= 0) {
                         continue;
                     }
@@ -303,13 +386,22 @@ public final class UpdateEngine {
                     }
                     long send = Math.min(outgoing.remainingWant,
                             Math.min(free, Math.min(fairShare, remainingBudget)));
-                    send = Math.min(send, sender.contents.liquid().amount());
+                    send = Math.min(send, available);
                     if (send <= 0) {
                         continue;
                     }
 
-                    FluidDelta shipment = proportionalExtract(sender.contents.liquid(), send);
-                    sender.contents = sender.contents.withLiquid(sender.contents.liquid().minus(shipment));
+                    FluidDelta shipment;
+                    if (pureSender) {
+                        // 纯溶剂：发送方液相只在本格循环结束时写回一次，省掉每包一次 PhaseCell 复制。
+                        shipment = FluidDelta.volume(send);
+                        available -= send;
+                    } else {
+                        shipment = proportionalExtract(sender.contents.liquid(), send);
+                        FluidCell after = sender.contents.liquid().minus(shipment);
+                        sender.contents = sender.contents.withLiquid(after);
+                        available = after.amount();
+                    }
                     outgoing.receiver.inbox.add(outgoing.direction.opposite(), shipment); // 相对接收方的来源方向
                     pendingApply.add(outgoing.target);
                     outgoing.remainingWant -= send;
@@ -323,6 +415,9 @@ public final class UpdateEngine {
             }
 
             if (sentAny) {
+                if (pureSender) {
+                    sender.contents = sender.contents.withLiquid(FluidCell.pure(available));
+                }
                 sender.direction = !sender.direction;
                 dirty.add(pos); // 本格本拍数值变小了；仍有差值时下个偶数拍继续
             }
@@ -345,7 +440,7 @@ public final class UpdateEngine {
 
     private long freeFor(Runtime receiver) {
         long projected = Math.addExact(
-                receiver.contents.total(), receiver.inbox.total().amount());
+                receiver.contents.total(), receiver.inbox.totalAmount());
         if (projected < 0) {
             // 已有逆向在途包会让该格入不敷出；先不向它追加正向包，等奇数拍报告原账问题。
             return 0;
@@ -390,6 +485,9 @@ public final class UpdateEngine {
     private static FluidDelta proportionalExtract(FluidCell source, long volume) {
         if (volume <= 0 || volume > source.amount()) {
             throw new IllegalArgumentException("invalid extract volume " + volume + " from " + source.amount());
+        }
+        if (source.solutes().isEmpty()) {
+            return FluidDelta.volume(volume);
         }
         if (volume == source.amount()) {
             return new FluidDelta(volume, source.solutes());
@@ -436,18 +534,34 @@ public final class UpdateEngine {
     public UpdateSnapshot snapshot() {
         TreeMap<CellPos, UpdateSnapshot.CellSnapshot> copy = new TreeMap<>(UpdateSnapshot.CELL_ORDER);
         for (Map.Entry<CellPos, Runtime> entry : cells.entrySet()) {
-            Runtime runtime = entry.getValue();
-            PhaseCell contents = runtime.contents;
-            copy.put(entry.getKey(), new UpdateSnapshot.CellSnapshot(
-                    contents.solventId(),
-                    contents.liquid(),
-                    contents.solid(),
-                    contents.gas(),
-                    runtime.inbox.snapshot(),
-                    runtime.direction,
-                    dirty.contains(entry.getKey())));
+            copy.put(entry.getKey(), describe(entry.getKey(), entry.getValue()));
         }
         return new UpdateSnapshot(UpdateSnapshot.FORMAT_VERSION, scale.scale(), copy);
+    }
+
+    private UpdateSnapshot.CellSnapshot describe(CellPos pos, Runtime runtime) {
+        PhaseCell contents = runtime.contents;
+        return new UpdateSnapshot.CellSnapshot(
+                contents.solventId(),
+                contents.liquid(),
+                contents.solid(),
+                contents.gas(),
+                runtime.inbox.snapshot(),
+                runtime.direction,
+                dirty.contains(pos));
+    }
+
+    private Runtime runtimeFrom(CellPos pos, UpdateSnapshot.CellSnapshot cell) {
+        PhaseCell contents = new PhaseCell(
+                scale, cell.solventId(), cell.liquid(), cell.solid(), cell.gas());
+        Runtime runtime = new Runtime(pos, contents);
+        runtime.direction = cell.direction();
+        for (Direction direction : Direction.values()) {
+            for (FluidDelta delta : cell.inbox().batches(direction)) {
+                runtime.inbox.add(direction, delta);
+            }
+        }
+        return runtime;
     }
 
     /** 从快照恢复：校验 scale/容量/溶质，恢复 dirty、A 与待应用 inbox。 */
@@ -456,24 +570,7 @@ public final class UpdateEngine {
         UnitScale scale = UnitScale.of(snapshot.unitScale());
         UpdateEngine engine = new UpdateEngine(scale);
         for (Map.Entry<CellPos, UpdateSnapshot.CellSnapshot> entry : snapshot.cells().entrySet()) {
-            CellPos pos = entry.getKey();
-            UpdateSnapshot.CellSnapshot cell = entry.getValue();
-            PhaseCell contents = new PhaseCell(
-                    scale, cell.solventId(), cell.liquid(), cell.solid(), cell.gas());
-            Runtime runtime = new Runtime(contents);
-            runtime.direction = cell.direction();
-            for (Direction direction : Direction.values()) {
-                for (FluidDelta delta : cell.inbox().batches(direction)) {
-                    runtime.inbox.add(direction, delta);
-                }
-            }
-            engine.cells.put(pos, runtime);
-            if (cell.dirty()) {
-                engine.dirty.add(pos);
-            }
-            if (!runtime.inbox.isEmpty()) {
-                engine.pendingApply.add(pos);
-            }
+            engine.putSnapshotCell(entry.getKey(), entry.getValue());
         }
         return engine;
     }

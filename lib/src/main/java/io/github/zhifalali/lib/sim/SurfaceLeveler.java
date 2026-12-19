@@ -93,15 +93,12 @@ public final class SurfaceLeveler {
         if (targetTotal == 0) {
             return scaled;
         }
-        BigInteger numerator = BigInteger.valueOf(targetTotal);
-        BigInteger denominator = BigInteger.valueOf(currentTotal);
         long allocated = 0;
         for (int i = 0; i < shares.length; i++) {
             if (shares[i] == 0) {
                 continue;
             }
-            scaled[i] = BigInteger.valueOf(shares[i]).multiply(numerator)
-                    .divide(denominator).longValueExact();
+            scaled[i] = scaleShare(shares[i], targetTotal, currentTotal);
             allocated = Math.addExact(allocated, scaled[i]);
         }
         long remainder = targetTotal - allocated;
@@ -115,5 +112,14 @@ public final class SurfaceLeveler {
             throw new IllegalStateException("Could not allocate remainder " + remainder);
         }
         return scaled;
+    }
+
+    /** 计算 floor(share * targetTotal / currentTotal)；仅在乘法溢出时退回 BigInteger。 */
+    private static long scaleShare(long share, long targetTotal, long currentTotal) {
+        if (share <= Long.MAX_VALUE / targetTotal) {
+            return (share * targetTotal) / currentTotal;
+        }
+        return BigInteger.valueOf(share).multiply(BigInteger.valueOf(targetTotal))
+                .divide(BigInteger.valueOf(currentTotal)).longValueExact();
     }
 }

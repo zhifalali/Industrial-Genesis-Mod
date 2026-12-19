@@ -18,24 +18,28 @@ public record FluidCell(long amount, Map<String, Long> solutes) {
             throw new IllegalArgumentException("amount must be >= 0, got " + amount);
         }
         Objects.requireNonNull(solutes, "solutes");
-        TreeMap<String, Long> copy = new TreeMap<>();
-        long soluteTotal = 0;
-        for (Map.Entry<String, Long> entry : solutes.entrySet()) {
-            String key = Objects.requireNonNull(entry.getKey(), "solute id");
-            if (key.isBlank()) {
-                throw new IllegalArgumentException("solute id must not be blank");
+        if (solutes.isEmpty()) {
+            solutes = Collections.emptyMap();
+        } else {
+            TreeMap<String, Long> copy = new TreeMap<>();
+            long soluteTotal = 0;
+            for (Map.Entry<String, Long> entry : solutes.entrySet()) {
+                String key = Objects.requireNonNull(entry.getKey(), "solute id");
+                if (key.isBlank()) {
+                    throw new IllegalArgumentException("solute id must not be blank");
+                }
+                Long value = Objects.requireNonNull(entry.getValue(), "solute amount");
+                if (value <= 0) {
+                    throw new IllegalArgumentException("solute amount must be > 0, got " + value + " for " + key);
+                }
+                soluteTotal = Math.addExact(soluteTotal, value);
+                copy.put(key, value);
             }
-            Long value = Objects.requireNonNull(entry.getValue(), "solute amount");
-            if (value <= 0) {
-                throw new IllegalArgumentException("solute amount must be > 0, got " + value + " for " + key);
+            if (soluteTotal > amount) {
+                throw new IllegalArgumentException("solute total " + soluteTotal + " exceeds amount " + amount);
             }
-            soluteTotal = Math.addExact(soluteTotal, value);
-            copy.put(key, value);
+            solutes = Collections.unmodifiableMap(copy);
         }
-        if (soluteTotal > amount) {
-            throw new IllegalArgumentException("solute total " + soluteTotal + " exceeds amount " + amount);
-        }
-        solutes = Collections.unmodifiableMap(copy);
     }
 
     public static FluidCell empty() {
@@ -73,6 +77,9 @@ public record FluidCell(long amount, Map<String, Long> solutes) {
     /** 加上带符号增量；结果不合法（负量/负溶质/溶质超总量）即拒绝。 */
     public FluidCell plus(FluidDelta delta) {
         Objects.requireNonNull(delta, "delta");
+        if (delta.solutes().isEmpty()) {
+            return new FluidCell(Math.addExact(amount, delta.amount()), solutes);
+        }
         TreeMap<String, Long> merged = new TreeMap<>(solutes);
         for (Map.Entry<String, Long> entry : delta.solutes().entrySet()) {
             long value = Math.addExact(merged.getOrDefault(entry.getKey(), 0L), entry.getValue());
@@ -89,6 +96,10 @@ public record FluidCell(long amount, Map<String, Long> solutes) {
     }
 
     public FluidCell minus(FluidDelta delta) {
+        Objects.requireNonNull(delta, "delta");
+        if (delta.solutes().isEmpty()) {
+            return new FluidCell(Math.subtractExact(amount, delta.amount()), solutes);
+        }
         return plus(delta.negate());
     }
 }

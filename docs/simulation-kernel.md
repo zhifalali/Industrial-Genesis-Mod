@@ -1,24 +1,28 @@
-# M2–M3 单格更新内核与纯液体沉降（R2 + R18 + R17）
+# M2–M4 单格更新内核、纯液体沉降、世界层与视觉（R2 + R18 + R17 + R1 + R5 + R15）
 
-状态：**M2 与 M3 已实现并测试，版本仍为 0.2.0**（按任务书 §1，0.3.0 在 M3–M4 一并发布）。代码在 `io.github.zhifalali.lib.sim`，不依赖 Forge 事件总线，也不直接挂区块或方块实体。M3 的 `LiquidSettler` 是单拍纯 Java 计划器，尚未接入 `UpdateEngine` 的两拍传输或世界层。
+状态：**M2、M3 与 M4 已实现并测试，版本 0.3.0**（按任务书 §1，M3–M4 合并发布）。M2/M3 代码在 `io.github.zhifalali.lib.sim`，不依赖 Forge 事件总线；M4 新增纯 Java 的 `world/`（把 `UpdateEngine` 包成世界层）与 `render/`（60 级离散视觉与 greedy 网格），并在 `lib` 的 Forge 侧接线方块/方块实体/BER/命令/自检。M3 的 `LiquidSettler` 仍是单拍纯 Java 计划器，尚未接入 `UpdateEngine` 的两拍传输或 `FluidWorld` 的竖直调度。
 
 ## 范围
 
-M2 提供可被后续世界层直接调用的纯 Java 账本与协议，M3 在其同包内补充 R17 纯液体竖直沉降计划器：
+M2 提供可被后续世界层直接调用的纯 Java 账本与协议，M3 补充 R17 纯液体竖直沉降计划器，M4 提供世界层、60 级视觉与 Forge 接线：
 
 - §17 配置化量纲 `UnitScale`：整格容量、1 mB、水位级数与每级 `u`、单位换算、派生热学量随 `unitScale` 变化；
 - 单格三相 `PhaseCell`：同一溶剂下的液/固/气整数 `u`、权威带符号增量 `FluidDelta`、液→汽/液→固相变；
 - R18 更新内核 `UpdateEngine`：脏格、偶数 tick 发包、奇数 tick 应用、每格方向位 `A`、按来源方向的批次收件箱、在途守恒；
 - `UpdateSnapshot` + `SimulationNbtCodec`：深拷贝快照、NBT 往返、卸载重载在途包与脏标记恢复；
-- R2 `SurfaceLeveler`：同水体成员向整数平均水位靠拢的纯整数计划器。
-- M3 `LiquidComposition` / `LiquidSettler`：纯液体多组分整数账、整列密度域、逐边界逐对同时结算的 R17 单拍计划器，以及 `gravityScale` 配置（默认 1.0，范围 [-1,1]）。
+- R2 `SurfaceLeveler`：同水体成员向整数平均水位靠拢的纯整数计划器；
+- M3 `LiquidComposition` / `LiquidSettler`：纯液体多组分整数账、整列密度域、逐边界逐对同时结算的 R17 单拍计划器，以及 `gravityScale` 配置（默认 1.0，范围 [-1,1]）；
+- M4 `world/FluidWorld`：脏格链、4 连通水体每 10 tick 多轮齐平、注入溢流级联、抽取、分块 NBT 快照/卸载/只重标边界加载、1000 活跃格性能基准；
+- M4 `render/*`：`FluidAppearance`（浓度/温度 tint、发光色、`lightLevel`）、`IGVoxel`（级柱量与明度档）、`GreedyMesher`（暴露面 greedy 合并）、`FluidColumn`、`InterfaceBand`、`ModelCache`；
+- M4 Forge 接线：`ModFluids`、`TintedFluidType`、`block/FluidCellBlock`、`block/FluidCellBlockEntity`、`client/FluidCellRenderer`、`client/ClientEvents`、`M4Commands`、`M4SelfTest` 与两张灰度贴图。
 
-### 明确不属于 M2（M3 的范围另见下节）
+### 明确不属于 M2–M4 的部分
 
-- 不写世界：区块 capability、方块放置/破坏事件、跨区块边界标记、玩家视觉与渲染（M4 起）。
-- M2 的 `UpdateEngine` 不做 R17 多密度逐对交换、密度排序或 40 轮残差；这些由 M3 的独立计划器覆盖，但两者的运行时接线仍未完成。
-- 不实现 R4.1 潜热/沸点/危害物性、环境热交换（M5 及对应引擎里程碑）。
-- `SurfaceLeveler` 不做连通体搜索、网络级联、定时调度或“向下游溢出”。这些是世界层的职责；M4 的 16×16 湖验收会在接入时调用同一个计划器。
+- 区块能力持久化（`LevelChunk` capability / `ChunkDataEvent` / `zhifalali:cells`）尚未挂到 Forge；`FluidWorld.snapshotChunk/unloadChunk/loadChunk` 是纯 Java NBT 契约。
+- 方块放置/破坏事件驱动世界模拟、腔室/多分体世界方块与 R0 不规则格完整自由面渲染尚未接入；`FluidCellBlock` 目前是无碰撞的展示/测试载体，`FluidCellRenderer` 按整格级柱 + 上邻界面窄带渲染。
+- M2 的 `UpdateEngine` 不做 R17 多密度逐对交换、密度排序或 40 轮残差；R17 的 `LiquidSettler` 未接入两拍发包路径或 `FluidWorld`。
+- 不实现 R4.1 潜热/沸点/危害物性、环境热交换（M5 及对应引擎里程碑）；`TintedFluidType` 只按 BE 温度给光效与温度查询，不做热力学模拟。
+- 渲染走 BER 兜底路线（同一份网格代码）；BakedModel/区块重烘动态模型、Embeddium 专项验证、远距 LOD 与“可见面 greedy 合并 ≤600 quads/格”的世界方块实测留待后续。
 
 ## `UnitScale`：唯一量纲入口
 
@@ -34,11 +38,13 @@ M2 提供可被后续世界层直接调用的纯 Java 账本与协议，M3 在�
 
 - 温度仍为 `K`；JSON 用 °C 并在装载时换算。
 - `Units` 的静态常量是 `S=1` 的兼容 facade；内部计算使用 `UnitScale`。
-- `Config.UNIT_SCALE`（COMMON `engine.unitScale`）默认 `1`，接受 ≥1 的 int；不设人为上限，`S>=4` 时启动日志告警内存/算力开销，`UnitScale.of` 仍拒绝放不进 `long` 的极端值。`ZhifalaliLib.VERSION = "0.2.0"`。给定 `UnitScale` 的算术溢出用 `Math.*Exact` 拒绝，不静默回绕。
+- `Config.UNIT_SCALE`（COMMON `engine.unitScale`）默认 `1`，接受 ≥1 的 int；不设人为上限，`S>=4` 时启动日志告警内存/算力开销，`UnitScale.of` 仍拒绝放不进 `long` 的极端值。`ZhifalaliLib.VERSION = "0.3.0"`。给定 `UnitScale` 的算术溢出用 `Math.*Exact` 拒绝，不静默回绕。
 
 ## 格与增量
 
 `PhaseCell` 在某个非空溶剂 id 下保存 `FluidCell liquid/solid/gas`。所有量都是非负 `long u`，三相之和不得超过 `cellCapacity()`；溶剂 id 不得同时出现在任一份溶质表中。空格仍必须指定溶剂身份（由 `newCell`/`PhaseCell.empty` 给出）。
+
+`FluidCell`/`FluidDelta` 的不可变溶质表在空时共享 `Collections.emptyMap()`，无溶质 `plus/minus` 走纯溶剂快路径（不新建 `TreeMap`）；非空仍为 `TreeMap` 有序的只读副本。
 
 `FluidDelta` 是带符号的权威增量：`amount` 与各溶质 `u` 的绝对值之和须 ≤ `|amount|`；空增量被规范化为空。它用于收件箱与相变扣加，接收端只做加/减账，不重新按浓度推导，因此不会发生溶质漂移。`FluidCell.plus/minus` 用同一套校验。
 
@@ -54,15 +60,16 @@ M2 只结算“按 `u` 的相变账”，不判断该物质在当前温度/分�
 ### 状态
 
 - `UnitScale scale`；`tick(long gameTick)` 由调用方传入世界 tick（测试可直接传确定拍号）。
-- `TreeMap<CellPos, RuntimeCell>`，`RuntimeCell` 含 `PhaseCell`、`Inbox inbox`、`boolean direction`（A）、`boolean dirty`。
-- 脏格集合与每个格的有序 `TreeMap<Direction, ArrayDeque<FluidDelta>>` 收件箱。方向枚举顺序固定为 `DOWN, UP, NORTH, SOUTH, WEST, EAST`，批次保持投递先后。
+- `HashMap<CellPos, Runtime>`（按坐标查询；需要确定顺序时用 `LinkedHashSet` 脏格插入序或 `CellPos` 排序）。`Runtime` 含 `PhaseCell contents`、`Inbox inbox`、`boolean direction`（A），并缓存本格 `pos` 与 6 个 `Direction` 邻格 `Runtime` 引用（`neighbor(Direction)`）以及拍初读数 `openingAmount/openingStamp`（`dispatchStamp`）用于性能。
+- 脏格 `LinkedHashSet<CellPos>`（插入序）与 `pendingApply` 集合；每格 `Inbox` 内部按 6 个方向各持一个惰性 `ArrayList<FluidDelta>`（批次保持投递先后，`batchesView()` 只读）。方向枚举顺序固定为 `DOWN, UP, NORTH, SOUTH, WEST, EAST`。
+- 新增只读/管理入口：`cellOrNull`、`forEachDirty`、`positions()`、`removeCell`、`putSnapshotCell`（恢复用，不标脏）。
 
 ### 偶数 tick — 只处理脏格并发包
 
 1. 取当前脏格的有序快照，清空“本拍开始”的脏标记。
 2. 对每个脏格（按脏格插入顺序）记录相邻格的初始 `u`。只有严格高于同溶剂邻格时才可能向该邻格发包；期望量为 `(ownStart - neighborStart) / 2`，因此高 1 u 不移动，避免来回颤动。
 3. 候选邻格按方向枚举顺序排列，每格的需求封顶到本拍总预算 `uPerLevel`。多个低邻格共享发送者预算：每轮把剩余预算按“仍有需求且有容量的候选数”平分，每格最多取该轮份额与自身剩余需求；一轮后若仍有余额再分，直到预算耗尽或没有可发对象。只向实际低邻格发，不跨格。
-4. 每笔包：发送者**立刻**扣除自己的液体（溶剂及溶质按发送份额成比例取整），接收者收件箱追加这笔来自发送方向的 `FluidDelta`；接收者不入稠密容器，直到奇数拍才应用。
+4. 每笔包：发送者**立刻**扣除自己的液体（溶剂及溶质按发送份额成比例取整；纯溶剂发送者在循环末一次性写回，避免反复构造 `FluidCell`），接收者收件箱追加这笔来自发送方向的 `FluidDelta`；接收者不入稠密容器，直到奇数拍才应用。
 5. 本拍真正发过至少一笔包的发送者，翻转自己的 `A`；只收到包、不发包的不翻转。未发包的脏格不翻转、也不发额外汇总包。
 6. 发送者已经立即变化；接收者在下一奇数拍应用后标脏。因为发包必须“严格高于邻格”且由同一初始快照判定，一条边同一拍至多一个方向有包，相邻两格不会各自发起同一对交换。
 
@@ -73,7 +80,7 @@ M2 的判据是**液位高低**，不是密度；多密度沉降由 M3 的 `Liqu
 ### 奇数 tick — 应用收件箱
 
 - 不再计算新包。取分发改标后的 dirty 快照，逐格清空脏标记（应用失败时要保留待处理包）。
-- 每格先把所有方向、所有批次的包按方向名顺序合并成一份 `FluidDelta`，检查本格加入后各相/溶质不为负且三相总量 ≤ 容量，然后一次性应用；成功后该格入队等待下一偶数拍。来源方向与批次都保留在 inbox 中，而不是只存“待收总数”。
+- 每格先把所有方向、所有批次的包按方向名顺序合并成一份 `FluidDelta`，检查本格加入后各相/溶质不为负且三相总量 ≤ 容量，然后一次性应用；成功后该格入队等待下一偶数拍。来源方向与批次都保留在 inbox 中（惰性列表，`clear()` 复用底层数组），而不是只存“待收总数”。
 - 没有收件箱的脏格只清标记，不应用、不发包。空包不入队。偶数拍变化即脏；外加 `setLiquid`、`setSolid`、`setGas`、`setPhase`、`putCell`、`removeCell` 等入口会标自己/相邻格，`markDirty` 为显式入口。
 - 若应用会造出负量或超容量，抛异常（带清楚原因），原包保留、不静默吞掉；其余已成功应用的格保持已结算。
 
@@ -90,7 +97,7 @@ M2 的判据是**液位高低**，不是密度；多密度沉降由 M3 的 `Liqu
 3. 供给/需求较大的一侧按比例缩到较小的一侧，保证 `Σdelta=0`；余数按成员顺序各补 1 u（最多一次），不超任一成员原始配额。
 4. 结果全部整数、不越界；空组返回空数组。调用方把 delta 加到原量上。
 
-该函数是纯计划器：不寻找 4 连通成员，不等价于 R18 的每 2 tick 单边协议；世界层每 10 tick 按同水体取成员调用它，并负责把缺/超容量向下游级联。单格每 10 tick 净值 ≤ 一级；M4 的 16×16 等量湖目标（20 tick 后级差 ≤1 级且总量不变）将在世界接线后的验收测试中覆盖。M2 单元测试已验证 16×16 等量平均、非整除余数顺序、不超一级、总量守恒、越界拒绝和输出不别名。
+该函数是纯计划器：不寻找 4 连通成员，不等价于 R18 的每 2 tick 单边协议；M4 的 `FluidWorld` 每 10 tick 按同水体取成员调用它，并负责注入溢出向下游级联（`inject`）。单格每 10 tick 净值 ≤ 一级；16×16 等量湖目标（20 tick 后级差 ≤1 级且总量不变）已在 M4 的 `FluidWorldTest` 与 `M4SelfTest` 中覆盖。M2 单元测试已验证 16×16 等量平均、非整除余数顺序、不超一级、总量守恒、越界拒绝和输出不别名。
 
 ## M3：R17 纯液体逐对沉降
 
@@ -126,7 +133,44 @@ M2 的判据是**液位高低**，不是密度；多密度沉降由 M3 的 `Liqu
 
 ### 与 R19 旧验证数据的关系
 
-R19 记录的“3×3×3 22 拍到零更新、202 次交换”来自早期 `sim_num.py` 原型（带均值 guard/clamp、固定密度域和不同的单格调度），不是定稿 R17 的验收断言；本实现没有为凑该数值引入未出现的 b/c 密度或旧停止条件。定稿 R17 下上述纯 d1/d4 脉冲的零更新时刻是第 3 拍，配对交换 2 次。R19 的 α 水平扩散实验仍为候选，M3 不做。`LiquidSettler` 目前是纯计划器，R18 两拍收发/收件箱的接线、世界腔室与渲染仍是后续 M4 工作；这不影响 M3 的算子与守恒验收。
+R19 记录的“3×3×3 22 拍到零更新、202 次交换”来自早期 `sim_num.py` 原型（带均值 guard/clamp、固定密度域和不同的单格调度），不是定稿 R17 的验收断言；本实现没有为凑该数值引入未出现的 b/c 密度或旧停止条件。定稿 R17 下上述纯 d1/d4 脉冲的零更新时刻是第 3 拍，配对交换 2 次。R19 的 α 水平扩散实验仍为候选，M3 不做。`LiquidSettler` 目前是纯计划器，R18 两拍收发/收件箱的接线、世界腔室与渲染仍属后续工作；这不影响 M3 的算子与守恒验收。
+
+## M4：世界层、视觉与 Forge 接线
+
+### `world/FluidWorld`：引擎契约（R1/R2）
+
+- 构造 `FluidWorld(UnitScale, int tickBudget)`；委托 `UpdateEngine`，维护水平活跃集（`HashSet<CellPos>`）和脏格链。
+- 写入入口：`newCell/setLiquid/addLiquid/setPhase/...` 立即生效并把脏格链（dirty 格 + 其 6 邻）并入 `levelActive`；`tick(gameTick)` 顺序固定为：
+  1. `activateDirty()`：把引擎当前脏格加入活跃集；
+  2. 若 `gameTick % 10 == 0`：`levelStep()` —— 取活跃格按 `CellPos` 排序作种子，逐个 BFS 收集同溶剂、非 `SolidView.isSolid` 屏障、同 y 的 4 连通水平水体分量（仅已存在格），分量排序后调用 `SurfaceLeveler.plan(scale, amounts)`，把 `delta>0` 的格从 `delta<0` 的供给格按比例搬运（溶质按 `floor(entry*volume/amount)`，纯溶剂走快路径批量写回 `FluidCell.pure`）；零计划的分量从活跃集移除；分量超出剩余 `tickBudget` 时跳过并留在活跃集。**此步骤放在偶数拍 `engine.tick` 的 dispatch 之前**：上一奇数拍已应用完收件箱、无在途时齐平，避免把在途量当缺失反复振荡；且单格位移 ≤1 级。
+  3. `engine.tick(gameTick)`：R18 两拍（偶数拍 dispatch / 奇数拍 applyInboxes）；
+  4. `activateDirty()`：收脏进入下一轮活跃集。
+- 注入 `inject(CellPos pos, String solvent, FluidDelta delta)`：目标格为 solid 抛异常；从目标起按 `DOWN, NORTH, SOUTH, WEST, EAST, UP` 顺序填满空闲（不存在则新建同溶剂格，异溶剂/solid 跳过），剩余量继续 BFS 向下游级联，返回已注入量；溶质按比例拆分、取整余数归入溶剂。
+- 抽取 `extract(CellPos pos, long maxUnits)`：按 `min(maxUnits, liquid.amount)` 取整份液体，溶质按比例 floor、取整余数由溶剂吸收，调用 `setLiquid` 触发脏格链，返回抽取的 `FluidDelta`。
+- 区块契约：`ChunkKey(cx,cz)`（`of(CellPos)`、`contains`、`localX/localZ = floorMod 16`、`isBoundary` = localX/localZ ∈ {0,15}）；`snapshotChunk(key)` 用 `SimulationNbtCodec` 编码该 chunk 格并写 `cx/cz`；`unloadChunk(key)` 先快照再从引擎移除并清活跃集，返回快照；`loadChunk(key, tag)` 校验 key/量纲/格式，只恢复尚不存在的格，只对 `isBoundary(pos)` 的格 `markDirty` 并入活跃集（“重载只重算边界”），随后收脏；重复加载返回 0。`SolidView` 是 `(x,y,z)->boolean` 的功能接口（`NONE` 常量）。
+
+### `render/*`：60 级离散视觉（R5/R15）
+
+- `FluidAppearance`：`concentration(FluidCell/PhaseCell)`、`baseColor(solvent)`、`tint(base,c,T)`、`glowColor(T)`、`lightLevel(T)`。浓度 `c` 做 HSB 提亮 + 降饱和（`s_new = s·(1-0.85c)`，`v_new = v+(1-v)·0.85c`）；温度从 800K 到 2000K 向发光色线性混合（最大权重 0.55）。常量：`GLOW_800=0xFF8B1A0A` 暗红、`GLOW_1500=0xFFFFD8A8` 橙白、`GLOW_2000=0xFFFFFF66` 亮黄；`lightLevel`：<800K→0，800–1500K 线性 4→9，1500–2000K 线性 9→15，≥2000K→15。
+- `IGVoxel`：`BASE_SIDE_PX=60`、`BASE_HEIGHT_PX=60`（S=1 即 60×60×60 px 立方格）、`LEVELS_PER_BAND=10`、`BAND_BRIGHTNESS=0.03`；`topSizePx(S)=60S`、`sideWidthPx(S)=60S`、`sideHeightPx(S)=60S`、`bandCount(S)=6S`；`bandForHeight(y)=y/10`；明度档偶 1.03 / 奇 0.97 交替由网格 quad 顶点色实现（`shade(argb,factor)` 保留 alpha 四舍五入、`bandColor`）；贴图常量 `BASE_TEXTURE_ID="zhifalali_lib:fluid/ig_voxel"`（单张 `ig_voxel.png` 30×30 灰度基础图，744 B，无渐变，由 tint 着色）。
+- `GreedyMesher`：`VoxelVolume{sizeX,sizeY,sizeZ,materialAt(x,y,z)→材质 id 或 -1}`；`Quad(axis, sign, plane, u0, v0, width, height, material)`；`FACE_WEST=1, EAST=2, DOWN=4, UP=8, NORTH=16, SOUTH=32`，`SIDE_FACES=WEST|EAST|NORTH|SOUTH`；`faceBit(axis,sign)`。`mesh(volume[, hiddenBoundaryMask])` 只输出暴露面（一侧为实材、另一侧为空或不同材质），同材质共面 greedy 合并为最大矩形；外边界命中的 `hiddenBoundaryMask` 面位跳过（如流体底面）。整块 60³=6 quads，3×3×3 去中心壳体=12 quads，2×2×2 异材质分体=48 quads。
+- `FluidColumn.mesh(UnitScale, int level)`：液位 0..(60S) 级，`width=60S`（截面 60S×60S 与方块顶面一致）；level=0 空；每 10px 一档侧面生成 West/East/North/South 4 个矩形 quad（底档材质 0 起），加 1 个顶面 quad（`plane=level`、`material=bandForHeight(level-1)`）；1/30/60 级 = 5/13/25 quads（S=2、120 级 = 49）。`heightPx(units)=level(units)`；`meshForAmount` 直接按 `UnitScale.level(units)` 取网格，无插值。
+- `InterfaceBand`：`CONCENTRATION_DELTA=0.01`，`shouldDraw(below, above)` 当 `|below−above| > 0.01`（严格大于，NaN 为 false）；`band(scale, heightPx, freeSideMask)` 在 `y∈[height−min(2,height), height)` 画 2px 厚仅侧面（axis≠1）且 `freeSideMask` 命中的窄带（不画满格、不画顶面）；`interfaceBand(below, above, ...)` 在上方为空/量 ≤0/差不超阈值时返回 `null`。
+- `ModelCache<K,V>`：按 `(variantId, V hash)` 的 LRU（`LinkedHashMap` accessOrder），容量 ≤0 拒绝，`get/put/size/clear`。
+
+### Forge 接线（`zhifalali_lib`）
+
+- `ModFluids`：DeferredRegister 注册 `FluidType`（`ForgeRegistries.Keys.FLUID_TYPES`）、`Fluid`、`Block`、`BlockEntityType`；`TEST_FLUID_TYPE`（`TintedFluidType`，density 1000、viscosity 1000、temperature 300，`fluid.zhifalali_lib.test_fluid`）、`TEST_FLUID`（`ForgeFlowingFluid.Source`）、`TEST_FLUID_FLOWING`（`.Flowing`），properties: `(TEST_FLUID_TYPE, TEST_FLUID, TEST_FLUID_FLOWING).slopeFindDistance(4).levelDecreasePerBlock(1).tickRate(5)`；`FLUID_CELL_BLOCK`（`FluidCellBlock`，`zhifalali_lib:fluid_cell`，strength(-1, 3.6M)、noCollission/noOcclusion/noLootTable、`RenderShape.INVISIBLE`、`getShape=Shapes.block()`、`getLightEmission` 读 BE 温度经 `FluidAppearance.lightLevel`）；`FLUID_CELL_BE`（`BlockEntityType.Builder.of(FluidCellBlockEntity::new, FLUID_CELL_BLOCK.get()).build(null)`）。
+- `TintedFluidType`：`getLightLevel(FluidState, BlockAndTintGetter, BlockPos)`、`getTemperature(...)`：`getter instanceof Level level` 且 `level.getBlockEntity(pos) instanceof FluidCellBlockEntity` 时取 `FluidAppearance.lightLevel(be.temperatureK())` / 四舍五入的 `temperatureK`；否则 0 / 300K。`initializeClient(Consumer<IClientFluidTypeExtensions>)` 提供匿名客户端扩展：位置版 `getTintColor(FluidState, getter, pos)` 用 BE 的 `solventId/concentration/temperatureK` 经 `FluidAppearance.tint(baseColor, c, T)`；位置版 `getStillTexture/getFlowingTexture` 返回 `zhifalali_lib:fluid/ig_voxel`；无参版回退水/300K 与 base texture；`modifyFogColor` 使用 tint。
+- `block/FluidCellBlockEntity`：字段 `amountU`、`concentration`、`temperatureK`（默认 300）、`solventId`（默认 water，null/空回退）；`setCell(amountU, c, T, solvent)` 钳位并 `setChanged()` + 服务端 `sendBlockUpdated(pos, state, state, 3)`；NBT `saveAdditional/load` 键 `amount_u`、`concentration`、`temperature_k`、`solvent`；`getUpdateTag/handleUpdateTag/getUpdatePacket` 同步客户端。
+- `client/FluidCellRenderer`（`BlockEntityRenderer<FluidCellBlockEntity>`）：`scale=UnitScale.of(max(1, Config.UNIT_SCALE.get()))`，`level=FluidColumn.heightPx(scale, be.amountU())`；`tint=FluidAppearance.tint(FluidAppearance.baseColor(solvent), c, T)`；逐 quad 输出 `FluidColumn.mesh(scale, level)`：顶/侧面共用单张 `ig_voxel` 灰度基础贴图（顶面 UV 按 `topWidth=60S` 归一；侧面 `tu=横坐标/topWidth`、`tv=1-yPx/side`）；顶面用统一 tint，侧面按材质档 `IGVoxel.bandColor(tint, material)` 交替明度；`RenderType.entityTranslucent`；逐 quad 顶点 `vertex/color/uv/overlayCoords/uv2/normal/endVertex`，法线（`pose.normal()`）与绕序按轴/符号处理；正上方同溶剂 BE 时用 `InterfaceBand.interfaceBand(cellOf(be), cellOf(above), scale, level, freeSideMask(world,pos))`（浓度取自 BE，`cellOf` 把 `concentration×amount` 记为唯一溶质 "salt"），非空时用 `IGVoxel.shade(tint,1.06)` 叠画窄带；`freeSideMask` 水平四向取 `!state.isSolidRender(level,npos)` 的 `GreedyMesher.faceBit` 组合。这是 §15.4 的 BER 兼容后备路线，与网格代码共用。
+- `client/ClientEvents`：`@Mod.EventBusSubscriber(modid=ZhifalaliLib.MOD_ID, bus=MOD, value=Dist.CLIENT)` 在 `EntityRenderersEvent.RegisterRenderers` 注册 `FluidCellRenderer`。
+- `M4Commands`：`/zhifalali m4 cell <x> <y> <z> <amount> [c] [T]`（`LongArgumentType.longArg(0, 216_000_000_000)`、c∈[0,1]、T∈[0,10000]）在 `ServerLevel` 放置 `fluid_cell` 并 `setCell`（solvent water），日志 `[zhifalali][M4] cell ... light=...`；`/zhifalali m4 selftest` 调用 `M4SelfTest.run()`；`ServerStartedEvent` 中环境变量 `ZHIFALALI_SELFTEST` 非空且含 `m4` 时自动运行 selftest 并 `event.getServer().halt(false)`。
+- `M4SelfTest`（日志前缀 `[zhifalali][M4]`，`check(name, failures, checks, BooleanSupplier)` 捕获异常）：R1-levels（108000→30、16200→4、37800→10 并记录旧 24px 被 §17 取代、104400→29）、R1-dirty-chain（16×16 空湖静止后中心注水，后续 tick 仅中心与邻居入脏/活跃集并最终清空）、R2-lake-16x16-20ticks（棋盘 0/满 216000 湖 20 tick 后级差 ≤3600 且 `engine().totalVolume()` 守恒）、perf-1000-active（FluidWorldBench，日志 `perf: ... active cells ... avg ... ms/tick over 12x20 ticks (wall ..., cpuTimed=..., limit 2.0 ms)`）、R15-fluid-column-and-mesher（level 1/30/60/0、逐级 quads=4·ceil(level/10)+1 且 1 顶面无底面、60³ 整块 6、3³ 去中心 12、2×2×2 分体 ≤600、异材质 4×3×3=12）、R5-tint-glow-interface（c 0.05 vs 0.10 通道差 ≥4、800/1500/2000K 光级 4/9/15、0.0500 不画/0.0601 画、band 4 quad、bandForHeight(59)=5）、forge-be-nbt-roundtrip（BE `setCell(108000,0.05,900,"water")` save/load 字段一致且 `TEST_FLUID/TEST_FLUID_FLOWING` 已注册），结尾 `[zhifalali][M4] selftest PASS|FAIL (N checks, F failures, X ms)`。
+
+### 性能口径（1000 活跃格）
+
+`world/FluidWorldBench`（测试与自检共用）：`SIDE_X=40`、`SIDE_Z=25`（偶空奇满 1000 活跃格）、`TICKS=20`、`TICK_BUDGET=2048`、`DEFAULT_WARMUP_WORLDS=6`、`DEFAULT_MEASURED_WORLDS=12`。先 6 个世界×20 tick 预热，再 12 个新世界×20 tick 测量取平均；计时用线程 CPU 时间 `ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()`（不可用回退 nanoTime），以剔除共享低配机上无关负载/被调度线程抢占造成的墙钟放大。实测平均 **0.781 ms/tick**（< 2.0 ms 门槛），最后世界 `totalVolume()==1000×216000/2=108,000,000`、活跃格收敛后为 0。
 
 ## 快照与 NBT
 
@@ -147,22 +191,27 @@ R19 记录的“3×3×3 22 拍到零更新、202 次交换”来自早期 `sim_n
 ```
 
 - 快照格式版本只接受 1、`unitScale` 须 ≥1，重复坐标及负量等非法输入会被拒绝，不静默丢包；`restore` 要求快照的 `unitScale` 与引擎一致。`decode(encode(x))` 深等于 x（测试覆盖）。
-- 这是纯 NBT 适配器，不直接读/写区块；后续世界层把该 CompoundTag 放进区块 `zhifalali:cells`，重载后恢复。
+- 这是纯 NBT 适配器，不直接读/写区块；M4 的 `FluidWorld.snapshotChunk/unloadChunk/loadChunk` 在更外层复用它并附加 `cx/cz`（仍是纯 Java 契约）；把该 CompoundTag 挂到 Forge 区块 capability / `zhifalali:cells` 的接线尚未实现。
 
 ## 测试
 
-`lib/src/test/java/io/github/zhifalali/lib/sim/`：
+`lib/src/test/java/io/github/zhifalali/lib/`（共 86 tests）：
 
-- `UnitScaleTest`：S=1 默认与历史 216,000/216/60/3,600 口径、S=2/3 容量与换算、热学派生量随 S 缩放。
-- `CellPhaseTest`：三相容量、液→汽/固、潜热不参与但体积守恒、带符号溶质增量不漂移、非法相变原子失败。
-- `UpdateEngineTest`：两拍相位、脏格门槛、方向/A 翻转、按方向批次、跨格 2 tick 波速、相邻不双计、守恒含在途、零增量不传播、容量与负账拒绝、某格应用失败时保留本格及后续待处理包、snapshot/NBT 深往返与恢复后正确帧应用。
-- `SurfaceLevelerTest`：均衡、余数顺序、限幅、守恒、畸形输入。
-- `LiquidSettlerTest`（17）：四格 R1/R2 与手算逐项一致、逐项先取整后求和、整列密度域去重（不取邻域/不以重数加权）、half-up 份额取整、无平均密度提前停止、40 轮残差 2% 稳定与逐组分守恒、空/等密度列零交换、`gravityScale` 为 0/负/分数时关闭/反向/线性缩放、真实密度水/重水/乙醇的满格与三层混合、3×3×3 单脉冲逐层沉降/全组分守恒、组成规范化及不可变、非法输入拒绝、配置默认值。
+- `M1DataLayerTest`（10）与 `SeedDataTest`（3）：M1 数据层与种子资源。
+- `sim/UnitScaleTest`（5）：S=1 默认与历史 216,000/216/60/3,600 口径、S=2/3 容量与换算、热学派生量随 S 缩放。
+- `sim/CellPhaseTest`（5）：三相容量、液→汽/固、潜热不参与但体积守恒、带符号溶质增量不漂移、非法相变原子失败。
+- `sim/UpdateEngineTest`（14）：两拍相位、脏格门槛、方向/A 翻转、按方向批次、跨格 2 tick 波速、相邻不双计、守恒含在途、零增量不传播、容量与负账拒绝、某格应用失败时保留本格及后续待处理包、snapshot/NBT 深往返与恢复后正确帧应用。
+- `sim/SurfaceLevelerTest`（7）：均衡、余数顺序、限幅、守恒、畸形输入。
+- `sim/LiquidSettlerTest`（17）：四格 R1/R2 与手算逐项一致、逐项先取整后求和、整列密度域去重、half-up 份额取整、无平均密度提前停止、40 轮残差 2% 稳定与逐组分守恒、空/等密度列零交换、`gravityScale` 为 0/负/分数、真实密度水/重水/乙醇、3×3×3 单脉冲逐层沉降/全组分守恒、组成规范化及不可变、非法输入拒绝、配置默认值。
+- `render/VoxelMeshTest`（9，M4）：`GreedyMesher` 整块 3×3×3 壳/异材质分体/2×2×2 分体/hidden mask；`FluidColumn` 0/1/30/60 级与逐级 quads、S=2、`heightPx/meshForAmount`；`InterfaceBand` 阈值/窄带厚度与宽度/自由面掩码/空输入；`ModelCache` 容量非法与 LRU 淘汰。
+- `render/FluidAppearanceTest`（6，M4）：浓度/tint 单调与通道差（0.05 vs 0.10）、亮度与饱和度单调、`lightLevel` 阈值与单调性、发光色 800/1500/2000K、界面阈值。
+- `world/FluidWorldTest`（10，M4）：R2 16×16 湖 20 tick 级差 ≤1 级且总量守恒、引擎格移除/快照恢复、注入下游级联守恒、跳过异溶剂与 solid、抽取部分溶质守恒、区块 unload/load 只重标边界并保留脏格、拒绝错 key/量纲、重复加载、1000 活跃格 tick < 2 ms（FluidWorldBench CPU 口径）。
 
 运行：`.\gradlew.bat :lib:test --console=plain --offline`。
 
 ## 后续接点
 
-- **M3 已交付的纯计划器**：`LiquidSettler.plan` 已可用于任何按顶到底给出的纯液列；每拍调用它并整体替换组成即可得到下一拍。后续需要把该交换映射到 R18 的脏格/方向批次收件箱与 `UpdateEngine` 的发送扣账/奇数拍应用；这层运行时接线尚未实现，M2 的 14 项行为保持原样。
-- **M4**：world/chunk 事件把脏格、边界、inbox 写入 snapshot/codec；每个水体每 10 tick 调 `SurfaceLeveler.plan`；渲染按 `Units.levels()` 做 60 级、不插值。
-- **M5 起**：相变触发、热账、混合/溶液、压力/气体均由后续模块扩展 `PhaseCell`/`UpdateEngine` 账本，保持“接收端只加减、总账含在途”的不变量。
+- **R17 接线**：`LiquidSettler.plan` 已可用于任何按顶到底给出的纯液列；尚未映射到 R18 的脏格/方向批次收件箱与 `FluidWorld` 竖直列调度；M2 的 14 项行为保持原样。
+- **Forge 区块持久化**：把 `FluidWorld.snapshotChunk/unloadChunk/loadChunk` 挂到 `LevelChunk` capability 或 `ChunkDataEvent`，键名 `zhifalali:cells`，只写非默认格；世界方块/事件（放置、破坏、爆炸）驱动 `inject/setLiquid/markDirty`。
+- **渲染升级**：BakedModel/区块重烘的动态模型（从 BE 读 parts/液面/腔室）、R0 不规则格自由面投影、Embeddium 无崩溃/无丢面/无 Z-fighting 实机验收、远距 LOD 与可见面 greedy 合并 ≤600 quads/格的世界方块实测。
+- **M5 起**：相变触发、热账、混合/溶液、压力/气体均由后续模块扩展 `PhaseCell`/`UpdateEngine` 账本，保持“接收端只加减、总账含在途”的不变量；R4.1 热力学/潜热触发不属于 M4。

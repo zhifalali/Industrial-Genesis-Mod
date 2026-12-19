@@ -31,3 +31,6 @@ build-all.log*
 
 # 构建/测试日志
 *-log.txt
+
+# Forge 运行目录日志（lib/logs 等）
+logs/

@@ -27,16 +27,19 @@ public final class ZhifalaliLib {
     public static final String MOD_ID = "zhifalali_lib";
 
     /** 版本号与 gradle.properties 的 mod_version 同步维护。 */
-    public static final String VERSION = "0.2.0";
+    public static final String VERSION = "0.3.0";
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public ZhifalaliLib() {
         final IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         modBus.addListener(this::commonSetup);
+        ModFluids.register(modBus);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
+        MinecraftForge.EVENT_BUS.addListener(M4Commands::onRegisterCommands);
+        MinecraftForge.EVENT_BUS.addListener(M4Commands::onServerStarted);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
