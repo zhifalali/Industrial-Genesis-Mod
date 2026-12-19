@@ -1,5 +1,7 @@
 package io.github.zhifalali.lib.sim;
 
+import io.github.zhifalali.lib.core.UnitScale;
+
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Map;
@@ -40,17 +42,24 @@ public final class UpdateSnapshot {
         }
     }
 
+    /** 旧版（0.3.0，无 base_side 键）存档隐含的基边长。 */
+    public static final int LEGACY_BASE_SIDE = 60;
+
     private final int formatVersion;
+    private final int unitBaseSide;
     private final int unitScale;
     private final Map<CellPos, CellSnapshot> cells;
 
+    /** 旧构造器：未给出基边长时按默认基边长（B=20）。 */
     public UpdateSnapshot(int formatVersion, int unitScale, Map<CellPos, CellSnapshot> cells) {
+        this(formatVersion, UnitScale.DEFAULT_BASE_SIDE, unitScale, cells);
+    }
+
+    public UpdateSnapshot(int formatVersion, int unitBaseSide, int unitScale, Map<CellPos, CellSnapshot> cells) {
         if (formatVersion != FORMAT_VERSION) {
             throw new IllegalArgumentException("Unsupported M2 snapshot format: " + formatVersion);
         }
-        if (unitScale < 1) {
-            throw new IllegalArgumentException("unitScale must be >= 1, got " + unitScale);
-        }
+        UnitScale.ofBase(unitBaseSide, unitScale); // 校验 B/S 合法且可表示
         TreeMap<CellPos, CellSnapshot> sorted = new TreeMap<>(CELL_ORDER);
         for (Map.Entry<CellPos, CellSnapshot> entry : Objects.requireNonNull(cells, "cells").entrySet()) {
             CellPos pos = Objects.requireNonNull(entry.getKey(), "pos");
@@ -60,12 +69,17 @@ public final class UpdateSnapshot {
             }
         }
         this.formatVersion = formatVersion;
+        this.unitBaseSide = unitBaseSide;
         this.unitScale = unitScale;
         this.cells = Collections.unmodifiableMap(sorted);
     }
 
     public int formatVersion() {
         return formatVersion;
+    }
+
+    public int unitBaseSide() {
+        return unitBaseSide;
     }
 
     public int unitScale() {
@@ -81,12 +95,13 @@ public final class UpdateSnapshot {
         return this == o
                 || (o instanceof UpdateSnapshot other
                 && formatVersion == other.formatVersion
+                && unitBaseSide == other.unitBaseSide
                 && unitScale == other.unitScale
                 && cells.equals(other.cells));
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(formatVersion, unitScale, cells);
+        return Objects.hash(formatVersion, unitBaseSide, unitScale, cells);
     }
 }

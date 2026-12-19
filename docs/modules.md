@@ -4,7 +4,7 @@
 
 | 工程 | mod id | 显示名 | 负责内容 | 依赖 |
 |---|---|---|---|---|
-| `lib/` | `zhifalali_lib` | zhifalali's Lib | 引擎 / 数据契约 / 命名 / 动态注册（R0、R2、R5、R12、R17、R18；M2 内核、M3 R17 计划器、M4 世界层/60 级视觉/Forge 接线已落地） | 无 |
+| `lib/` | `zhifalali_lib` | zhifalali's Lib | 引擎 / 数据契约 / 命名 / 动态注册（R0、R2、R5、R12、R17、R18；M2 内核、M3 R17 计划器、M4 世界层/参数化离散视觉/Forge 接线已落地） | 无 |
 | `fluid/` | `zhifalali_fluid` | zhifalali's Fluid | 液相 + 气体 + 熔融（R8/R9/R10/R14/R16） | `lib` |
 | `solid/` | `zhifalali_solid` | zhifalali's Solid | 固体两态、铸模、沉降堆积（R16） | `lib` |
 | `chem/` | `zhifalali_chem` | zhifalali's Chemistry | 有机拼积木、实验室、反应模板（R13） | `lib` |
@@ -54,4 +54,4 @@ compat/build/libs/zhifalali_compat-0.3.0.jar
 
 实现阶段按里程碑往各模块里填代码（v1.25 重排后）：M1 物质/三态/R0 记账、M2 单格内核、M3 沉降、M4 视觉在 `lib`；M5 溶液、M7 熔融、M10–M13 海洋/群系/气体/爆炸在 `fluid`；M6 固体在 `solid`；M9 有机在 `chem`；M8 接口在 `compat`；M14 跨模块。M7 的简单化学（盐水蒸发/锈蚀/燃烧）放 `fluid`。
 
-截至 **2026-12-19**，版本 **0.3.0**（M3 与 M4 合并发布）：`lib` 包含配置化量纲、M1 数据层、M2 更新内核、M3 R17 纯液体沉降计划器（`sim/LiquidComposition`、`sim/LiquidSettler` 与 `engine.gravityScale`），以及 M4 的世界层（`world/FluidWorld`：脏格链、4 连通水体 10 tick 齐平、注入溢出级联、抽取、分块 NBT 快照/卸载/只重标边界加载）、视觉层（`render/FluidAppearance`、`IGVoxel`、`GreedyMesher`、`FluidColumn`、`InterfaceBand`、`ModelCache`）、Forge 接线（`ModFluids`、`TintedFluidType`、`block/`、`client/`、`/zhifalali m4 cell|selftest` 与 `ZHIFALALI_SELFTEST=m4` 无头自检）和两张灰度贴图。M2–M4 的边界、算法、验收与未接线项见 [simulation-kernel.md](simulation-kernel.md)。其余四个内容模块仍只有独立的 `@Mod` 空壳和构建配置，等各自里程碑填充。
+截至 **2026-12-19**，版本 **0.3.0**（M3 与 M4 合并发布）：`lib` 包含配置化量纲（`unitBaseSide` B 与 `unitScale` S 共同派生：默认 B=20,S=1 → L=20 px、V=8,000 u、1 mB=8 u、20 级、400 u/级、阈值 160 u；B=10,S=2 数值同 B=20,S=1 但身份不同；`B=60,S=1` 为旧文参考口径）、M1 数据层、M2 更新内核、M3 R17 纯液体沉降计划器（`sim/LiquidComposition`、`sim/LiquidSettler` 与 `engine.gravityScale`），以及 M4 的世界层（`world/FluidWorld`：脏格链、4 连通水体 10 tick 齐平、注入溢出级联、抽取、分块 NBT 快照/卸载/只重标边界加载）、视觉层（`render/FluidAppearance`、`IGVoxel`、`GreedyMesher`、`FluidColumn`、`InterfaceBand`、`ModelCache`，几何为 `L×L×L` px、`L` 级、`bandCount=ceil(L/10)`）、Forge 接线（`ModFluids`、`TintedFluidType`、`block/`、`client/`、`/zhifalali m4 cell|selftest` 与 `ZHIFALALI_SELFTEST=m4` 无头自检）和单张 30×30 灰度基础贴图 `ig_voxel.png`。M2–M4 的边界、算法、验收与未接线项见 [simulation-kernel.md](simulation-kernel.md)。其余四个内容模块仍只有独立的 `@Mod` 空壳和构建配置，等各自里程碑填充。

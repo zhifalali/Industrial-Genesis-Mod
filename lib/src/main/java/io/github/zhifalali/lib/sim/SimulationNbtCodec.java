@@ -11,7 +11,7 @@ import java.util.TreeMap;
 /**
  * R18 收件箱/更新内核的 Minecraft NBT 编解码（纯数据适配，不直接挂区块）。
  *
- * <p>结构：{@code {format, unit_scale, cells:[{x,y,z,solvent,liquid,solid,gas,
+ * <p>结构：{@code {format, base_side, unit_scale, cells:[{x,y,z,solvent,liquid,solid,gas,
  * inbox:{east:[{n,solutes},…],…},a,dirty}]}}。相/相内溶质表与 inbox 的方向名
  * 均稳定；不保存全局 tick。后续世界存档把 {@link #encode(UpdateSnapshot)}
  * 的 CompoundTag 放进 chunk 的 {@code zhifalali:cells} 即可异步重载。</p>
@@ -27,6 +27,7 @@ public final class SimulationNbtCodec {
         Objects.requireNonNull(snapshot, "snapshot");
         CompoundTag root = new CompoundTag();
         root.putInt("format", snapshot.formatVersion());
+        root.putInt("base_side", snapshot.unitBaseSide());
         root.putInt("unit_scale", snapshot.unitScale());
         ListTag cells = new ListTag();
         for (Map.Entry<CellPos, UpdateSnapshot.CellSnapshot> entry : snapshot.cells().entrySet()) {
@@ -52,6 +53,7 @@ public final class SimulationNbtCodec {
     public static UpdateSnapshot decode(CompoundTag root) {
         Objects.requireNonNull(root, "root");
         int format = root.getInt("format");
+        int baseSide = root.contains("base_side") ? root.getInt("base_side") : UpdateSnapshot.LEGACY_BASE_SIDE;
         int unitScale = root.getInt("unit_scale");
         ListTag cellsTag = root.getList("cells", TAG_COMPOUND);
         TreeMap<CellPos, UpdateSnapshot.CellSnapshot> cells = new TreeMap<>(UpdateSnapshot.CELL_ORDER);
@@ -70,7 +72,7 @@ public final class SimulationNbtCodec {
                 throw new IllegalArgumentException("Duplicate cell in NBT: " + pos);
             }
         }
-        return new UpdateSnapshot(format, unitScale, cells);
+        return new UpdateSnapshot(format, baseSide, unitScale, cells);
     }
 
     private static CompoundTag encodeFluid(FluidCell cell) {

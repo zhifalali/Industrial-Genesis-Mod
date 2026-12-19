@@ -43,15 +43,16 @@ public final class ZhifalaliLib {
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
-        var unitScale = UnitScale.of(Config.UNIT_SCALE.get());
+        var unitScale = UnitScale.ofBase(Config.UNIT_BASE_SIDE.get(), Config.UNIT_SCALE.get());
         if (unitScale.requiresHighScaleWarning()) {
-            LOGGER.warn("[zhifalali][boot] unitScale={} makes cell capacity {} u / side {} px; "
-                            + "memory and tick cost will rise sharply (S>=4 warning only)",
-                    unitScale.scale(), unitScale.cellCapacity(), unitScale.sideLength());
+            LOGGER.warn("[zhifalali][boot] base={} scale={} makes cell capacity {} u / side {} px; "
+                            + "memory and tick cost will rise sharply (side >= {} px warning only)",
+                    unitScale.baseSide(), unitScale.scale(), unitScale.cellCapacity(), unitScale.sideLength(),
+                    UnitScale.HIGH_SCALE_WARNING_SIDE);
         }
         event.enqueueWork(() -> LOGGER.info(
-                "[zhifalali][boot] {} {} loaded (unitScale={}, capacity={}, cMax={}, tickBudget={}, gasDiffusion={})",
-                MOD_ID, VERSION, unitScale.scale(), unitScale.cellCapacity(),
+                "[zhifalali][boot] {} {} loaded (unitBase={}, unitScale={}, capacity={}, cMax={}, tickBudget={}, gasDiffusion={})",
+                MOD_ID, VERSION, unitScale.baseSide(), unitScale.scale(), unitScale.cellCapacity(),
                 Config.C_MAX.get(), Config.TICK_BUDGET.get(), Config.GAS_DIFFUSION.get()));
     }
 

@@ -40,7 +40,7 @@ import java.util.TreeSet;
 public final class FluidWorld {
 
     public static final int LEVEL_INTERVAL = 10;
-    /** 每次 10-tick 事件内最多迭代的 SurfaceLeveler 轮数（60 级最坏情况需 60 轮）。 */
+    /** 每次 10-tick 事件内最多迭代的 SurfaceLeveler 轮数（B·S 级最坏情况需 B·S 轮）。 */
     public static final int MAX_LEVEL_PASSES = 64;
 
     public static final Comparator<CellPos> POS_ORDER = Comparator
@@ -627,7 +627,7 @@ public final class FluidWorld {
             }
         }
         UpdateSnapshot chunkSnapshot = new UpdateSnapshot(
-                UpdateSnapshot.FORMAT_VERSION, scale.scale(), selected);
+                UpdateSnapshot.FORMAT_VERSION, scale.baseSide(), scale.scale(), selected);
         CompoundTag tag = SimulationNbtCodec.encode(chunkSnapshot);
         tag.putInt("cx", key.cx());
         tag.putInt("cz", key.cz());
@@ -665,8 +665,9 @@ public final class FluidWorld {
             throw new IllegalArgumentException("chunk cz mismatch: " + tag.getInt("cz") + " != " + key.cz());
         }
         UpdateSnapshot snapshot = SimulationNbtCodec.decode(tag);
-        if (snapshot.unitScale() != scale.scale()) {
-            throw new IllegalArgumentException("chunk unitScale " + snapshot.unitScale() + " != " + scale.scale());
+        if (snapshot.unitScale() != scale.scale() || snapshot.unitBaseSide() != scale.baseSide()) {
+            throw new IllegalArgumentException("chunk unit scale (B=" + snapshot.unitBaseSide() + ", S=" + snapshot.unitScale()
+                    + ") != (B=" + scale.baseSide() + ", S=" + scale.scale() + ")");
         }
         int restored = 0;
         for (Map.Entry<CellPos, UpdateSnapshot.CellSnapshot> entry : snapshot.cells().entrySet()) {

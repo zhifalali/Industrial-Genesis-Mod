@@ -536,7 +536,7 @@ public final class UpdateEngine {
         for (Map.Entry<CellPos, Runtime> entry : cells.entrySet()) {
             copy.put(entry.getKey(), describe(entry.getKey(), entry.getValue()));
         }
-        return new UpdateSnapshot(UpdateSnapshot.FORMAT_VERSION, scale.scale(), copy);
+        return new UpdateSnapshot(UpdateSnapshot.FORMAT_VERSION, scale.baseSide(), scale.scale(), copy);
     }
 
     private UpdateSnapshot.CellSnapshot describe(CellPos pos, Runtime runtime) {
@@ -567,7 +567,7 @@ public final class UpdateEngine {
     /** 从快照恢复：校验 scale/容量/溶质，恢复 dirty、A 与待应用 inbox。 */
     public static UpdateEngine restore(UpdateSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
-        UnitScale scale = UnitScale.of(snapshot.unitScale());
+        UnitScale scale = UnitScale.ofBase(snapshot.unitBaseSide(), snapshot.unitScale());
         UpdateEngine engine = new UpdateEngine(scale);
         for (Map.Entry<CellPos, UpdateSnapshot.CellSnapshot> entry : snapshot.cells().entrySet()) {
             engine.putSnapshotCell(entry.getKey(), entry.getValue());

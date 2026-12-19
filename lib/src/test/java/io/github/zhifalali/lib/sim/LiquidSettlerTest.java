@@ -367,8 +367,8 @@ class LiquidSettlerTest {
 
     @Test
     void twoLayerRealDensitiesSwapFullAtCapacity() {
-        long capacity = UnitScale.DEFAULT.cellCapacity();
-        assertEquals(216_000L, capacity);
+        // 该用例的解析期望按 216,000 u 的整格写出；LiquidSettler 本身与量纲无关。
+        long capacity = 216_000L;
         String water = "zhifalali:water";
         String heavyWater = "zhifalali:heavy_water";
         Map<String, Double> densities = Map.of(water, 1000.0D, heavyWater, 1105.0D);
@@ -394,8 +394,27 @@ class LiquidSettlerTest {
     }
 
     @Test
+    void twoLayerSwapsFullAtBothBaseCapacities() {
+        String water = "zhifalali:water";
+        String heavyWater = "zhifalali:heavy_water";
+        Map<String, Double> densities = Map.of(water, 1000.0D, heavyWater, 1105.0D);
+        for (UnitScale scale : new UnitScale[]{UnitScale.ofBase(10, 1), UnitScale.ofBase(20, 1), UnitScale.of(2)}) {
+            long capacity = scale.cellCapacity();
+            List<LiquidComposition> column = List.of(
+                    LiquidComposition.of(heavyWater, capacity),
+                    LiquidComposition.of(water, capacity));
+            Round round = LiquidSettler.plan(column, densities);
+            assertTrue(round.changed(), scale.toString());
+            assertEquals(1, round.exchanges().size(), scale.toString());
+            assertEquals(capacity, round.exchanges().get(0).units(), scale.toString());
+            assertEquals(LiquidComposition.of(water, capacity), round.cells().get(0), scale.toString());
+            assertEquals(LiquidComposition.of(heavyWater, capacity), round.cells().get(1), scale.toString());
+        }
+    }
+
+    @Test
     void realDensityThreeLayerSettlesAndConservesEveryComponent() {
-        long capacity = UnitScale.DEFAULT.cellCapacity();
+        long capacity = 216_000L;
         String ethanol = "zhifalali:ethanol";
         String water = "zhifalali:water";
         String heavyWater = "zhifalali:heavy_water";
@@ -434,8 +453,7 @@ class LiquidSettlerTest {
     void threeByThreeByThreeSinglePointPulseSettlesVerticallyAndConservesMass() {
         // 3×3×3 初态（同 R19 早期原型的单点脉冲）：27 格全满 216,000 u，26 格纯 a(ρ=1)，
         // 顶层中心 (x=1,z=1) 纯 d(ρ=4)。纯竖直：每拍对 9 条顶→底竖列同时规划再合并结果。
-        long capacity = UnitScale.DEFAULT.cellCapacity();
-        assertEquals(216_000L, capacity);
+        long capacity = 216_000L;
         Map<String, Double> densities = Map.of("a", 1.0D, "d", 4.0D);
         LiquidComposition pureA = LiquidComposition.of("a", capacity);
         LiquidComposition pureD = LiquidComposition.of("d", capacity);

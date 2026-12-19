@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * R15/R17 的 60 级液柱网格：截面 60S×60S px（与方块顶面一致），高 60S px，
+ * R15/R17 的离散液柱网格：截面 L×L px（L=B·S，与方块顶面一致），高 L 级（1 级=1 px），
  * y&lt;level 填充；每 10 px 一档（material=档号），底面贴地隐藏，顶面仅在液面输出一张 quad。
  */
 public final class FluidColumn {
@@ -16,7 +16,7 @@ public final class FluidColumn {
     private FluidColumn() {
     }
 
-    /** 按整数级高度（0..60S）生成液柱网格；level=0 返回空列表。 */
+    /** 按整数级高度（0..B·S）生成液柱网格；level=0 返回空列表。 */
     public static List<Quad> mesh(UnitScale scale, int level) {
         Objects.requireNonNull(scale, "scale");
         int levels = Math.toIntExact(scale.levels());
@@ -26,7 +26,7 @@ public final class FluidColumn {
         if (level == 0) {
             return List.of();
         }
-        int width = IGVoxel.topSizePx(scale.scale());
+        int width = IGVoxel.topSizePx(scale);
         int bandHeight = IGVoxel.LEVELS_PER_BAND;
         int bands = (level + bandHeight - 1) / bandHeight;
         List<Quad> out = new ArrayList<>(bands * 4 + 1);

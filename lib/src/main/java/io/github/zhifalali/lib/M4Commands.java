@@ -9,6 +9,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.logging.LogUtils;
 import io.github.zhifalali.lib.block.FluidCellBlockEntity;
+import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.render.FluidAppearance;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -38,7 +39,8 @@ public final class M4Commands {
         var withC = Commands.argument("c", DoubleArgumentType.doubleArg(0.0, 1.0))
                 .executes(ctx -> place(ctx, DoubleArgumentType.getDouble(ctx, "c"), 300.0))
                 .then(withT);
-        var withAmount = Commands.argument("amount", LongArgumentType.longArg(0L, 216_000_000_000L))
+        long maxAmount = UnitScale.ofBase(Config.UNIT_BASE_SIDE.get(), Config.UNIT_SCALE.get()).cellCapacity();
+        var withAmount = Commands.argument("amount", LongArgumentType.longArg(0L, maxAmount))
                 .executes(ctx -> place(ctx, 0.0, 300.0))
                 .then(withC);
         var cell = Commands.literal("cell")

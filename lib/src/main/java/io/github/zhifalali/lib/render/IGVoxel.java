@@ -1,18 +1,17 @@
 package io.github.zhifalali.lib.render;
 
+import io.github.zhifalali.lib.core.UnitScale;
+
 /**
- * R15/R17 的 60 级方块/流体体素规格：令 S=unitScale，边长 L=60·S px（S=1 时 60×60×60 px，
- * 截面 L×L、高 L）；每 10 级（10 px）一档 ±3% 明度；贴图只用一张 30×30 灰度基础图（R5、§1 ≤32×32），
- * 档位明度在网格 quad 的顶点色里实现，任意 S 都准确。
+ * R15/R17 的离散方块/流体体素规格：由 {@link UnitScale} 派生——边长 L = B·S px、
+ * 高 L = B·S 级（1 级 = 1 px）；每 10 级（10 px）一档 ±3% 明度；贴图只用一张 30×30
+ * 灰度基础图（R5、§1 ≤32×32），档位明度在网格 quad 的顶点色里实现，任意 B/S 都准确。
  */
 public final class IGVoxel {
 
-    public static final int BASE_SIDE_PX = 60;
-    public static final int BASE_HEIGHT_PX = 60;
+    /** 每档覆盖的级数（px）。 */
     public static final int LEVELS_PER_BAND = 10;
     public static final double BAND_BRIGHTNESS = 0.03;
-    /** 每级 1 px，60 级 = 60 px 高；每 10 级 = 10 px 一档。 */
-    public static final int BANDS_PER_BASE_HEIGHT = BASE_HEIGHT_PX / LEVELS_PER_BAND;
 
     /** 单张基础贴图边长：任务书 R5 的 30×30 灰度基础贴图，且满足 §1 全部贴图 ≤32×32。 */
     public static final int BASE_TEXTURE_PX = 30;
@@ -25,28 +24,27 @@ public final class IGVoxel {
     private IGVoxel() {
     }
 
-    public static int topSizePx(int scale) {
-        requireScale(scale);
-        return BASE_SIDE_PX * scale;
+    /** 顶面边长（px）= L = B·S。 */
+    public static int topSizePx(UnitScale scale) {
+        return Math.toIntExact(scale.sideLength());
     }
 
-    public static int sideWidthPx(int scale) {
-        requireScale(scale);
-        return BASE_SIDE_PX * scale;
+    /** 侧面宽（px）= L = B·S。 */
+    public static int sideWidthPx(UnitScale scale) {
+        return Math.toIntExact(scale.sideLength());
     }
 
-    public static int sideHeightPx(int scale) {
-        requireScale(scale);
-        return BASE_HEIGHT_PX * scale;
+    /** 侧面高（px）= 液面总级数 = B·S。 */
+    public static int sideHeightPx(UnitScale scale) {
+        return Math.toIntExact(scale.levels());
     }
 
-    /** 明度档数 = 60S / 10 = 6S。 */
-    public static int bandCount(int scale) {
-        requireScale(scale);
-        return BANDS_PER_BASE_HEIGHT * scale;
+    /** 明度档数 = ceil(B·S / 10)：B=10→1、B=20→2、B=60→6。 */
+    public static int bandCount(UnitScale scale) {
+        return Math.toIntExact((scale.levels() + LEVELS_PER_BAND - 1) / LEVELS_PER_BAND);
     }
 
-    /** 像素高度 y（0..60S-1）所属明度档。 */
+    /** 像素高度 y（0..L-1）所属明度档。 */
     public static int bandForHeight(int y) {
         if (y < 0) {
             throw new IllegalArgumentException("height px must be >= 0, got " + y);
@@ -80,11 +78,5 @@ public final class IGVoxel {
             throw new IllegalArgumentException("invalid brightness factor " + factor);
         }
         return (int) Math.round(Math.max(0.0, Math.min(255.0, value * factor)));
-    }
-
-    private static void requireScale(int scale) {
-        if (scale < 1) {
-            throw new IllegalArgumentException("scale must be >= 1, got " + scale);
-        }
     }
 }

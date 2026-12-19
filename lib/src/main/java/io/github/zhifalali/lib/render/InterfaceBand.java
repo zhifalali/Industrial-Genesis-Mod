@@ -12,7 +12,7 @@ import java.util.Objects;
 public final class InterfaceBand {
 
     public static final double CONCENTRATION_DELTA = 0.01;
-    /** 界面带厚度（px，S=1 时 2 级高度），随 S 仍以级为单位。 */
+    /** 界面带厚度（px，即 2 级高度，任意 B/S 均按级计）。 */
     public static final int BAND_THICKNESS_PX = 2;
 
     private InterfaceBand() {
@@ -33,7 +33,7 @@ public final class InterfaceBand {
     public static List<Quad> band(UnitScale scale, int heightPx, int freeSideMask) {
         Objects.requireNonNull(scale, "scale");
         int freeMask = freeSideMask & GreedyMesher.SIDE_FACES;
-        int width = IGVoxel.topSizePx(scale.scale());
+        int width = IGVoxel.topSizePx(scale);
         int height = Math.toIntExact(scale.levels());
         if (heightPx <= 0 || freeMask == 0) {
             return List.of();

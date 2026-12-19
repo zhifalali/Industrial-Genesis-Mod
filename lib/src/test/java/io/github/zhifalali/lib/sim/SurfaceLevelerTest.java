@@ -25,66 +25,92 @@ class SurfaceLevelerTest {
 
     @Test
     void balancesWithRoundedUpRemainderInMemberOrder() {
-        UnitScale scale = UnitScale.DEFAULT;
-        long[] amounts = {3_601, 0};
-        long[] delta = SurfaceLeveler.plan(scale, amounts);
-        assertArrayEquals(new long[]{-1_800, 1_800}, delta);
-        assertArrayEquals(new long[]{1_801, 1_800}, add(amounts, delta));
-        assertConservesAndRespectsBounds(scale, amounts);
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long step = scale.uPerLevel();
+            long[] amounts = {step + 1, 0};
+            long[] delta = SurfaceLeveler.plan(scale, amounts);
+            assertArrayEquals(new long[]{-step / 2, step / 2}, delta, scale.toString());
+            assertArrayEquals(new long[]{step / 2 + 1, step / 2}, add(amounts, delta), scale.toString());
+            assertConservesAndRespectsBounds(scale, amounts);
+        }
     }
 
     @Test
     void threeCellRemainderDoesNotCreateOrDestroyUnits() {
-        long[] delta = SurfaceLeveler.plan(UnitScale.DEFAULT, 100, 0, 0);
-        assertArrayEquals(new long[]{-66, 33, 33}, delta);
-        assertConservesAndRespectsBounds(UnitScale.DEFAULT, 100, 0, 0);
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long[] delta = SurfaceLeveler.plan(scale, 100, 0, 0);
+            assertArrayEquals(new long[]{-66, 33, 33}, delta, scale.toString());
+            assertConservesAndRespectsBounds(scale, 100, 0, 0);
+        }
     }
 
     @Test
     void fullCellSharingFourNeighboursIsCappedAtOneLevel() {
-        long[] delta = SurfaceLeveler.plan(UnitScale.DEFAULT, 216_000, 0, 0, 0, 0);
-        assertArrayEquals(new long[]{-3_600, 900, 900, 900, 900}, delta);
-        assertConservesAndRespectsBounds(UnitScale.DEFAULT, 216_000, 0, 0, 0, 0);
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long cap = scale.cellCapacity();
+            long step = scale.uPerLevel();
+            long[] amounts = {cap, 0, 0, 0, 0};
+            long[] delta = SurfaceLeveler.plan(scale, amounts);
+            assertArrayEquals(new long[]{-step, step / 4, step / 4, step / 4, step / 4}, delta, scale.toString());
+            assertConservesAndRespectsBounds(scale, amounts);
+        }
     }
 
     @Test
     void scaledStepAndCapacityAreUsedForScaleTwo() {
-        UnitScale scale = UnitScale.of(2);
-        long[] amounts = {1_728_000, 0, 0, 0, 0};
-        long[] delta = SurfaceLeveler.plan(scale, amounts);
-        assertArrayEquals(new long[]{-14_400, 3_600, 3_600, 3_600, 3_600}, delta);
-        assertConservesAndRespectsBounds(scale, amounts);
+        for (UnitScale scale : new UnitScale[]{UnitScale.of(2), UnitScale.ofBase(10, 2)}) {
+            long cap = scale.cellCapacity();
+            long step = scale.uPerLevel();
+            long[] amounts = {cap, 0, 0, 0, 0};
+            long[] delta = SurfaceLeveler.plan(scale, amounts);
+            assertArrayEquals(new long[]{-step, step / 4, step / 4, step / 4, step / 4}, delta, scale.toString());
+            assertConservesAndRespectsBounds(scale, amounts);
+        }
+        UnitScale two = UnitScale.of(2);
+        assertEquals(1_600, two.uPerLevel());
+        assertEquals(64_000, two.cellCapacity());
+        assertArrayEquals(new long[]{-1_600, 400, 400, 400, 400},
+                SurfaceLeveler.plan(two, 64_000, 0, 0, 0, 0));
     }
 
     @Test
     void emptyFullAndAlreadyFlatBodiesNeedNoMovement() {
-        assertArrayEquals(new long[0], SurfaceLeveler.plan(UnitScale.DEFAULT));
-        assertArrayEquals(new long[]{0, 0, 0}, SurfaceLeveler.plan(UnitScale.DEFAULT, 0, 0, 0));
-        assertArrayEquals(new long[]{0, 0, 0}, SurfaceLeveler.plan(
-                UnitScale.DEFAULT, 216_000, 216_000, 216_000));
-        assertConservesAndRespectsBounds(UnitScale.DEFAULT, 216_000, 216_000, 216_000);
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long cap = scale.cellCapacity();
+            assertArrayEquals(new long[0], SurfaceLeveler.plan(scale), scale.toString());
+            assertArrayEquals(new long[]{0, 0, 0}, SurfaceLeveler.plan(scale, 0, 0, 0), scale.toString());
+            assertArrayEquals(new long[]{0, 0, 0},
+                    SurfaceLeveler.plan(scale, cap, cap, cap), scale.toString());
+            assertConservesAndRespectsBounds(scale, cap, cap, cap);
+        }
     }
 
     @Test
     void rejectsAmountsOutsideTheScaleCapacity() {
-        assertThrows(IllegalArgumentException.class, () -> SurfaceLeveler.plan(UnitScale.DEFAULT, -1));
-        assertThrows(IllegalArgumentException.class, () -> SurfaceLeveler.plan(UnitScale.DEFAULT, 216_001));
-        assertThrows(NullPointerException.class, () -> SurfaceLeveler.plan(UnitScale.DEFAULT, (long[]) null));
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long cap = scale.cellCapacity();
+            assertThrows(IllegalArgumentException.class, () -> SurfaceLeveler.plan(scale, -1), scale.toString());
+            assertThrows(IllegalArgumentException.class, () -> SurfaceLeveler.plan(scale, cap + 1), scale.toString());
+            assertThrows(NullPointerException.class, () -> SurfaceLeveler.plan(scale, (long[]) null));
+        }
     }
 
     @Test
     void conservesAndRespectsBoundsAcrossRepresentativePatterns() {
-        UnitScale scale = UnitScale.DEFAULT;
-        long[][] patterns = {
-                {0, 216_000},
-                {216_000, 216_000, 0, 0},
-                {1, 0, 0, 0, 0},
-                {215_999, 1, 100, 3_600, 0, 216_000},
-                {7, 7, 7, 7},
-                {0, 0, 0, 100_000, 100_000, 0, 50_000}
-        };
-        for (long[] pattern : patterns) {
-            assertConservesAndRespectsBounds(scale, pattern);
+        for (UnitScale scale : UnitScaleTest.TEST_SCALES) {
+            long cap = scale.cellCapacity();
+            long step = scale.uPerLevel();
+            long[][] patterns = {
+                    {0, cap},
+                    {cap, cap, 0, 0},
+                    {1, 0, 0, 0, 0},
+                    {cap - 1, 1, 100, step, 0, cap},
+                    {7, 7, 7, 7},
+                    {0, 0, 0, cap / 2, cap / 2, 0, cap / 4}
+            };
+            for (long[] pattern : patterns) {
+                assertConservesAndRespectsBounds(scale, pattern);
+            }
         }
     }
 

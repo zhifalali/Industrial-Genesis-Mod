@@ -12,7 +12,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-/** R15：不可见的流体格占位方块；模型由 FluidCellRenderer 按 60 级液柱绘制（碰撞/占位仍为 1 格）。 */
+/** R15：不可见的流体格占位方块；模型由 FluidCellRenderer 按 L=B·S 级离散液柱绘制（碰撞/占位仍为 1 格）。 */
 public class FluidCellBlock extends BaseEntityBlock {
 
     public FluidCellBlock(Properties properties) {

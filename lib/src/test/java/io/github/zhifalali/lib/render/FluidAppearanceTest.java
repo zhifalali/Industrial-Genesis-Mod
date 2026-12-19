@@ -1,5 +1,6 @@
 package io.github.zhifalali.lib.render;
 
+import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.sim.FluidCell;
 import org.junit.jupiter.api.Test;
 
@@ -88,27 +89,48 @@ class FluidAppearanceTest {
 
     @Test
     void voxelSpecFollowsUnitScale() {
-        assertEquals(60, IGVoxel.topSizePx(1));
-        assertEquals(60, IGVoxel.sideWidthPx(1));
-        assertEquals(60, IGVoxel.sideHeightPx(1));
-        assertEquals(120, IGVoxel.topSizePx(2));
-        assertEquals(120, IGVoxel.sideWidthPx(2));
-        assertEquals(120, IGVoxel.sideHeightPx(2));
-        assertEquals(6, IGVoxel.bandCount(1));
-        assertEquals(12, IGVoxel.bandCount(2));
+        // B=20,S=1（默认）：20×20×20，20 级
+        assertEquals(20, IGVoxel.topSizePx(UnitScale.DEFAULT));
+        assertEquals(20, IGVoxel.sideWidthPx(UnitScale.DEFAULT));
+        assertEquals(20, IGVoxel.sideHeightPx(UnitScale.DEFAULT));
+        // B=10,S=1：10×10×10，10 级
+        UnitScale ten = UnitScale.ofBase(10, 1);
+        assertEquals(10, IGVoxel.topSizePx(ten));
+        assertEquals(10, IGVoxel.sideWidthPx(ten));
+        assertEquals(10, IGVoxel.sideHeightPx(ten));
+        // B=10,S=2 与 B=20,S=1 同为边长 20
+        assertEquals(20, IGVoxel.topSizePx(UnitScale.ofBase(10, 2)));
+        assertEquals(20, IGVoxel.sideHeightPx(UnitScale.ofBase(10, 2)));
+        // S=2：40×40×40
+        UnitScale two = UnitScale.of(2);
+        assertEquals(40, IGVoxel.topSizePx(two));
+        assertEquals(40, IGVoxel.sideWidthPx(two));
+        assertEquals(40, IGVoxel.sideHeightPx(two));
+        // 旧口径 B=60,S=1 仍是 60×60×60
+        UnitScale legacy = UnitScale.ofBase(60, 1);
+        assertEquals(60, IGVoxel.topSizePx(legacy));
+        assertEquals(60, IGVoxel.sideHeightPx(legacy));
+        assertEquals(2, IGVoxel.bandCount(UnitScale.DEFAULT)); // 20 级 → 2 档
+        assertEquals(1, IGVoxel.bandCount(ten));
+        assertEquals(4, IGVoxel.bandCount(two));
+        assertEquals(6, IGVoxel.bandCount(legacy));
         assertEquals(10, IGVoxel.LEVELS_PER_BAND);
         assertEquals(0, IGVoxel.bandForHeight(0));
         assertEquals(0, IGVoxel.bandForHeight(9));
         assertEquals(1, IGVoxel.bandForHeight(10));
+        assertEquals(1, IGVoxel.bandForHeight(19));
         assertEquals(5, IGVoxel.bandForHeight(59));
         assertEquals(1.03, IGVoxel.brightness(0), 1e-12);
         assertEquals(0.97, IGVoxel.brightness(1), 1e-12);
         assertEquals(1.03, IGVoxel.brightness(2), 1e-12);
-        assertEquals(60.0, IGVoxel.topSizePx(1) / 1.0);
-        // §17：边长 L=60S，截面与高度同长（S=1 时 60×60×60，不是旧的 30×30×60）
-        assertEquals(IGVoxel.sideHeightPx(1), IGVoxel.topSizePx(1));
-        assertEquals(IGVoxel.sideHeightPx(2), IGVoxel.sideWidthPx(2));
-        // 贴图资产遵守 R5（30×30 基础贴图）与 §1（全部 ≤32×32）：只有一张 30×30，不生成 30×60 贴图
+        for (UnitScale scale : new UnitScale[]{ten, UnitScale.ofBase(10, 2), UnitScale.DEFAULT, two, legacy}) {
+            // §17：边长 L=B·S，截面与高度同长（不是旧的 30×30×60 截面）
+            assertEquals(IGVoxel.sideHeightPx(scale), IGVoxel.topSizePx(scale), scale.toString());
+            assertEquals(IGVoxel.sideWidthPx(scale), IGVoxel.topSizePx(scale), scale.toString());
+            assertEquals(scale.sideLength(), IGVoxel.topSizePx(scale), scale.toString());
+            assertEquals((scale.levels() + 9) / 10, IGVoxel.bandCount(scale), scale.toString());
+        }
+        // 贴图基础资产遵守 R5 / §1：单文件 ≤32×32
         assertEquals(30, IGVoxel.TOP_TEXTURE_PX);
         assertEquals(30, IGVoxel.SIDE_TEXTURE_PX);
         assertTrue(IGVoxel.BASE_TEXTURE_PX <= 32);

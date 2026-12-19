@@ -12,6 +12,8 @@ public final class Config {
     public static final ForgeConfigSpec SPEC;
     public static final Config INSTANCE;
 
+    /** 基边长 B（§17）：10 或 20（默认 20，须为 10 的倍数）；格边长 L=B·S、容量 (B·S)³ u。 */
+    public static final ForgeConfigSpec.IntValue UNIT_BASE_SIDE;
     /** 量纲倍率 S（§17）：默认 1；所有体积/级数/热物性由 UnitScale 派生。 */
     public static final ForgeConfigSpec.IntValue UNIT_SCALE;
     /** 世界层浓度上限（附录 B：0.15）。 */
@@ -36,6 +38,7 @@ public final class Config {
         INSTANCE = specPair.getLeft();
         SPEC = specPair.getRight();
 
+        UNIT_BASE_SIDE = INSTANCE.unitBaseSide;
         UNIT_SCALE = INSTANCE.unitScale;
         C_MAX = INSTANCE.cMax;
         DECAY_HALF_LIFE = INSTANCE.decayHalfLife;
@@ -47,6 +50,7 @@ public final class Config {
         GRIEFING = INSTANCE.griefing;
     }
 
+    private final ForgeConfigSpec.IntValue unitBaseSide;
     private final ForgeConfigSpec.IntValue unitScale;
     private final ForgeConfigSpec.DoubleValue cMax;
     private final ForgeConfigSpec.IntValue decayHalfLife;
@@ -60,8 +64,11 @@ public final class Config {
     private Config(final ForgeConfigSpec.Builder builder) {
         builder.comment("zhifalali's Lib 通用设置").push("engine");
 
+        this.unitBaseSide = builder
+                .comment("基边长 B（10 或 20，默认 20；须为 10 的倍数）：格边长 L=B*S px、容量 (B*S)^3 u；20 适合后续固体材质（20x20 > 原版16x16）")
+                .defineInRange("unitBaseSide", 20, 10, 60);
         this.unitScale = builder
-                .comment("量纲倍率 S（默认 1）：格边长 60S、容量 216000*S^3 u；S>=4 将显著增加内存/算力开销")
+                .comment("量纲倍率 S（默认 1）：格边长 B*S、容量 (B*S)^3 u；L>=240 将显著增加内存/算力开销")
                 .defineInRange("unitScale", 1, 1, Integer.MAX_VALUE);
         this.cMax = builder
                 .comment("世界层浓度上限（0–1）")

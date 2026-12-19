@@ -4,7 +4,9 @@
 
 ## [0.3.0] M3–M4 · 纯液体沉降、引擎契约与视觉（R17 / R1 / R5 / R15）— 2026-12-19
 
-> 范围：M3 交付 R17 纯液体多密度逐对沉降纯 Java 计划器（0.2.0 时已随仓库提交，按 §1 版本策略并入 0.3.0）；M4 交付 R1 脏格链与 60 级离散量纲、R5 逐格 tint/发光/界面带、R15 级液体柱与 greedy 网格，以及 `zhifalali_lib` 的 Forge 方块/方块实体/BER/命令/无人值守自检接线。
+> 范围：M3 交付 R17 纯液体多密度逐对沉降纯 Java 计划器（0.2.0 时已随仓库提交，按 §1 版本策略并入 0.3.0）；M4 交付 R1 脏格链与离散量纲、R5 逐格 tint/发光/界面带、R15 液柱与 greedy 网格，以及 `zhifalali_lib` 的 Forge 方块/方块实体/BER/命令/无人值守自检接线。
+>
+> **v1.56 基边长参数化（2026-12-19）**：量纲改由 `B=unitBaseSide`（10 的倍数，配置 10–60，默认 **20**）与 `S=unitScale`（默认 1）共同派生，令 `L=B·S` px、`V=L³=(B·S)³ u`：容量 V、1 mB=V/1000、级数 L、每级 L² u、结算阈值 V/50、热学量按参考体积 216,000 u 反比。**默认 B=20,S=1**：20×20×20 px、8,000 u/格、8 u/mB、20 级、400 u/级、阈值 160 u、水 125 g/u、汽化 282.42 kJ/u、比热 523.8 J/(u·K)、熔化 41.85 kJ/u；`B=10,S=1`：10 px/1,000 u/1 u/10 级/100 u；`B=10,S=2`：数值同 B=20,S=1 但 `(B,S)` 身份不同（`equals` 与 NBT `base_side` 校验拒绝混载）；`B=60,S=1` 为正文旧值参考口径（216,000 u/216 u/60 级/3,600 u/级/4,320 u/4.63 g/10.46 kJ/u/19.4 J/(u·K)）。
 
 ### M3 新增（R17，历史记录）
 
@@ -28,9 +30,9 @@
 - 注入/抽取：`inject(pos, solvent, delta)` 从目标格起按 DOWN/NORTH/SOUTH/WEST/EAST/UP 逐格填满空闲，剩余量继续 BFS 向下游级联（可新建同溶剂格），返回已注入量；`extract(pos, maxUnits)` 按比例取溶质、溶剂吸收取整余数；两者都经 `UpdateEngine.setLiquid` 记账并触发脏格链。
 - 区块契约：`ChunkKey`（16×16）、`SolidView`、`snapshotChunk/unloadChunk/loadChunk`——`snapshotChunk` 导出该区块格快照（`SimulationNbtCodec` 格式 1 + `cx/cz`）；`unloadChunk` 先快照再从引擎移除并清活跃集；`loadChunk` 校验 key/量纲、只恢复尚不存在的格、只把区块边界格（localX/localZ ∈ {0,15}）重新标脏并入活跃集（“重载只重算边界”），重复加载返回 0。**注**：这是纯 Java NBT 契约，尚未挂到 Forge `LevelChunk` capability 或 `ChunkDataEvent`（见边界）。
 - `render/FluidAppearance`：浓度 `c=Σsolutes/amount`、温度 `T`；`tint(base,c,T)` 以 HSB 提亮 + 降饱和表示变浅，再按温度向发光色混合；发光色 800K 暗红 `0xFF8B1A0A` → 1500K 橙白 `0xFFFFD8A8` → 2000K 亮黄 `0xFFFFFF66`；`lightLevel(T)`：<800K 为 0，800–1500K 线性 4→9，1500–2000K 线性 9→15，≥2000K 为 15。
-- `render/IGVoxel`：每格为 60·S×60·S×60·S px 立方格（S=unitScale；1 级 = 1 px = `3,600·S² u`，高度 60·S 级，R15/§17）；每 10px 一档 ±3% 明度阶梯（底 1.03/0.97 交替，`bandCount=6·S`），由网格 quad 顶点色 `bandColor` 实现；贴图为单张 30×30 灰度基础图 `ig_voxel.png`（R5/§1），无渐变、由 tint 着色。
+- `render/IGVoxel`：几何 `L×L×L` px（L=B·S；默认 B=20,S=1 为 20×20×20，参考 B=60,S=1 为 60×60×60；1 级 = 1 px = `L² u`，高度 L 级，R15/§17）；每 10px 一档 ±3% 明度阶梯（底 1.03/0.97 交替，`bandCount=ceil(L/10)`：默认 2、参考 6），由网格 quad 顶点色 `bandColor` 实现；贴图为单张 30×30 灰度基础图 `ig_voxel.png`（R5/§1），无渐变、由 tint 着色。
 - `render/GreedyMesher`：只输出暴露面（相邻为空或材质不同的面），同材质共面按最大矩形 greedy 合并，`hiddenBoundaryMask` 可按面位隐藏外边界（如下游底面）；整块 60³ 仅 6 quads，带空腔壳体 12 quads，多分体/异材质界面正确，复杂 2×2×2 分体 48 quads（≤600/格）。
-- `render/FluidColumn`：液位 1..(60·S) 级离散柱网格：侧面按每 10px 一档材质分成矩形 quad + 顶面 1 个 quad；level 0/1/30/60 分别得到 0/5/13/25 quads；`heightPx(units)=level(units)`，`meshForAmount` 直接按 `u` 取网格，不做任何平滑插值。
+- `render/FluidColumn`：液位 1..L 级离散柱网格：侧面按每 10px 一档材质分成矩形 quad + 顶面 1 个 quad，一般 quads=`4·ceil(level/10)+1`；参考 B=60,S=1 下 level 0/1/30/60 = 0/5/13/25 quads，默认 B=20,S=1 下 0/1/10/20 = 0/5/5/9 quads；`heightPx(units)=level(units)`，`meshForAmount` 直接按 `u` 取网格，不做任何平滑插值。
 - `render/InterfaceBand`：仅当 `|c_below − c_above| > 0.01`（严格大于；NaN 不画）时画界面窄带；厚度 `min(2, level)` px，只保留 `freeSideMask` 指定的自由侧面（不画顶面、不画满格）；上方为空/空液位/浓度差 ≤0.01 返回 `null`。
 - `render/ModelCache`：LRU（accessOrder `LinkedHashMap`），按 `(variantId, V hash)` 键缓存网格；容量 ≤0 抛 `IllegalArgumentException`。
 - Forge 接线（`zhifalali_lib`）：
@@ -39,22 +41,22 @@
   - `block/FluidCellBlock`、`FluidCellBlockEntity`：BE 字段 `amountU`、`concentration`、`temperatureK`、`solventId`（默认 water/0/300K），NBT 键 `amount_u/concentration/temperature_k/solvent`，`getUpdateTag/handleUpdateTag/getUpdatePacket` 同步客户端，`getLightEmission` 按温度经 `FluidAppearance.lightLevel`。
   - `client/FluidCellRenderer`（BER）：读取 BE 的 `amountU/concentration/temperatureK`，`FluidColumn.mesh` 输出顶/侧面 quad，逐格 tint、侧面按材质档 `IGVoxel.bandColor` 着色；正上方同溶剂格浓度差 > 0.01 时叠加 `InterfaceBand` 窄带（`freeSideMask` 由水平四邻是否实心渲染判定）；`RenderType.entityTranslucent`，通过 `ClientEvents` 在 `EntityRenderersEvent.RegisterRenderers` 注册（Embeddium 兼容后备路线，未做 BakedModel 区块重烘）。
   - `M4Commands`：`/zhifalali m4 cell <x> <y> <z> <amount> [c] [T]` 在服务端放置 `fluid_cell` 并配置 BE；`/zhifalali m4 selftest` 运行 M4 自检；环境变量 `ZHIFALALI_SELFTEST` 含 `m4` 时 `ServerStartedEvent` 自动自检并 `server.halt(false)`，便于无人值守验证。
-- `M4SelfTest`（日志前缀 `[zhifalali][M4]`）：R1 级数/脏格链（108,000 u→30 级；中心注水后后续 tick 仅中心与 6 邻进入脏/活跃集且收敛后清空）、R2 16×16 湖 20 tick 级差与总量守恒、1000 活跃格性能、R15 流体柱/网格（1/30/60 级与整块/空腔/分体≤600）、R5 tint/发光/界面带阈值、Forge BE NBT 往返与 `test_fluid` 注册检查。
+- `M4SelfTest`（日志前缀 `[zhifalali][M4]`）：对 B=10 与 B=20 各跑一组 R1 级数/脏格链（由量纲派生；默认 B=20：8,000 u→20 级、4,000 u→10 级、400 u 降 1 级；中心注水后仅中心与 6 邻进入脏/活跃集并收敛清空）、R2 16×16 湖 20 tick 级差与总量守恒、R15 流体柱/网格（整块/空腔/异材质分体/2×2×2 分体≤600 quads）、R5 tint/发光/界面带阈值；并跑默认量纲 1000 活跃格性能、Forge BE NBT 往返与 `test_fluid` 注册检查。
 - 贴图：`assets/zhifalali_lib/textures/fluid/ig_voxel.png`（30×30 灰度基础贴图，744 B，满足 R5 基础贴图 30×30 与 §1 贴图 ≤32×32）；明暗档 ±3% 在网格 quad 顶点色里按档实现（`IGVoxel.bandColor`），贴图无渐变。
-- 测试（M4 新增 25，总 86）：`render/VoxelMeshTest`（9）、`render/FluidAppearanceTest`（6）、`world/FluidWorldTest`（10：含 16×16 湖 20 tick 级差/守恒、注入级联、抽取、unload/load 只重标边界、拒绝错 key/量纲、1000 活跃格性能）。
+- 测试与构建（v1.56 参数化后重测）：**93 tests / 0 failures / 0 errors / 0 skipped**（M1 13、M2 36、M3 18、M4 26；新增 `UnitScale.of(10,2)` 等五量纲矩阵、`base_side` NBT 往返与跨身份拒绝、B=10/20 两基 R2 湖验收）；离线 `clean build --offline --max-workers=2` BUILD SUCCESSFUL，42 tasks，6m 31s；jar lib 226,394 B / fluid 2,847 B / solid 2,854 B / chem 2,846 B / compat 2,867 B。无头自检 PASS（12 checks，3201 ms；perf 0.846 ms/tick（墙钟 2.820 ms/tick，12×20 ticks），total=4,000,000；R1 B=10 1000→10 / B=20 8000→20；R2 gap 0u；R15 eightPart=48；R5 diff=8 light 4/9/15 bandQuads=4）。
 
 ### M4 验收与口径
 
-- 性能口径：共享低配机上墙钟被无关负载放大，故 perf 测试改用线程 CPU 时间（`ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()`，不可用回退 nanoTime），由 `world/FluidWorldBench` 统一执行：6 个 40×25（偶空奇满、1000 活跃格）世界 × 20 tick 预热，再 12 个新世界 × 20 tick 测量求平均；独立实测 `avg=0.781 ms/tick`（墙钟 4.949 ms/tick），`total=108,000,000` 与期望一致，`activeCellsAfter=0`（活跃集收敛清空）。语义与算法未变、测试未跳过。
-- R1 级数口径：任务书 R1 验收原文“两格 16,200/37,800 u 相邻→级差 24px”与 §17/`UnitScale` 冲突；按 §17 公式 `level(u)=floor(u / (3,600·S²))`，S=1 时 `level(16,200)=4`、`level(37,800)=10`，差 6 级 = 6 px。实现与测试（`R1-levels`）按 §17/`UnitScale` 为准，并在自检日志中记录旧 24px 数值被取代。
-- R15 尺寸口径：R15 正文残留旧“顶面 30×30、侧面 30×60”表述，与 v1.47 已统一的 60×60×60 及 §17 `L=60·S` 冲突；实现按 R15/§17 当前口径：几何为 `60·S`×`60·S`×`60·S` px 立方格（横向 60·S px、高 60·S px、60·S 级、1 级 = 1 px；S=1 为 60×60×60 px），贴图取单张 30×30 灰度基础图 `ig_voxel.png`（R5 基础贴图 30×30、§1 ≤32×32），每 10px 一档 ±3% 明度由顶点色 `bandColor` 实现；一格容量仍由 UnitScale 决定（`216,000·S³ u`），碰撞/占位仍为 1 格。
+- 性能口径：共享低配机上墙钟被无关负载放大，故 perf 测试改用线程 CPU 时间（`ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()`，不可用回退 nanoTime），由 `world/FluidWorldBench` 统一执行：6 个 40×25（偶空奇满、1000 活跃格）世界 × 20 tick 预热，再 12 个新世界 × 20 tick 测量求平均；v1.56 参数化后无头自检实测 `avg=0.846 ms/tick`（墙钟 2.820 ms/tick，12×20 ticks），`total=4,000,000`（1000×8,000/2，默认 B=20,S=1）与期望一致，`activeCellsAfter=0`（活跃集收敛清空）；参数化前 B=60 参考记录为 `avg=0.781 ms/tick`（墙钟 4.949 ms/tick）、`total=108,000,000`。语义与算法未变、测试未跳过。
+- R1 级数口径：任务书 R1 验收原文“两格 16,200/37,800 u 相邻→级差 24px”与 §17/`UnitScale` 冲突，且这两个数值只在 B=60,S=1 参考口径下不超容量；按 §17 公式 `level(u)=floor(u / (L²))`，B=60,S=1 时 `level(16,200)=4`、`level(37,800)=10`，差 6 级 = 6 px；默认 B=20,S=1 下用派生数值验收（8,000→20、4,000→10、400 降 1 级），自检日志注明旧 B=60 示例被 §17 公式取代。
+- R15 尺寸口径：R15 正文残留旧“顶面 30×30、侧面 30×60”与旧的 60×60×60 单一口径；v1.56 起几何为 `L=B·S` 的 `L×L×L` px 立方格（默认 B=20,S=1 为 20×20×20 px；参考 B=60,S=1 为 60×60×60 px；横向 L px、高 L px、L 级、1 级 = 1 px），贴图取单张 30×30 灰度基础图 `ig_voxel.png`（R5 基础贴图 30×30、§1 ≤32×32），每 10px 一档 ±3% 明度由顶点色 `bandColor` 实现（`bandCount=ceil(L/10)`：默认 2、参考 6）；一格容量由 UnitScale 决定（默认 8,000 u，参考 216,000 u），碰撞/占位仍为 1 格。
 
 ### 构建与文档（0.3.0）
 
-- 离线 `.gradlew.bat clean build --console=plain --offline --max-workers=2`：**BUILD SUCCESSFUL**，42 actionable tasks: 42 executed（全部执行），耗时 34m 14s（2026-12-19）。
-- 五个 0.3.0 jar：`zhifalali_lib-0.3.0.jar` **224,532 B**、`zhifalali_fluid-0.3.0.jar` 2,848 B、`zhifalali_solid-0.3.0.jar` 2,854 B、`zhifalali_chem-0.3.0.jar` 2,846 B、`zhifalali_compat-0.3.0.jar` 2,868 B，均 < 600 KB；lib jar 资源含 `ig_voxel.png` 744 B。
-- 测试：**86 tests / 0 failures / 0 errors / 0 skipped**（M1 13 + M2 31 + M3 17 + M4 25）。
-- M4 无头自检（`:lib:runServer` + `ZHIFALALI_SELFTEST=m4`）：`:lib:runServer`（平世界 `selftest_flat`）+ `ZHIFALALI_SELFTEST=m4` 无人值守通过：`[zhifalali][boot] zhifalali_lib 0.3.0 loaded (...)`，随后日志 `[zhifalali][M4] server selftest requested via ZHIFALALI_SELFTEST=m4` → `R1 levels: 108000u->30 16200u->4 37800u->10 delta=6px (legacy 24px in R1 superseded by 7 formula)` → `R2 lake 16x16: level gap 0u (limit 3600u), total 27648000 (expected 27648000)` → `perf: 1000 active cells (0 after), avg 0.977 ms/tick over 12x20 ticks (wall 15.251 ms/tick, cpuTimed=true, limit 2.0 ms), total 108000000 (expected 108000000)` → `R15 mesher: cube=6 shell3x3=12 multiPart=12 eightPart=48 quads (limit 600)` → `R5 tint: c=0.05 0xFF3665D2 c=0.10 0xFF3E6BD4 maxChannelDiff=8 light(800/1500/2000)=4/9/15 bandQuads=4` → `forge roundtrip: block=zhifalali_lib:fluid_cell fluidType=zhifalali_lib:test_fluid amount=108000 c=0.05 T=900.0 light=5` → `selftest PASS (7 checks, 0 failures, 14188 ms)` → `server selftest finished: PASS; halting server`（`server.halt(false)` 自动退出、exit code 0；日志 `lib/run/logs/latest.log`，首次普通世界因机器高负载卡 Preparing spawn area 0% 已用平世界测试实例配置解决）。
+- 离线 `.gradlew.bat clean build --console=plain --offline --max-workers=2`：**BUILD SUCCESSFUL**，42 actionable tasks: 42 executed（全部执行），耗时 **6m 31s**（2026-12-19，v1.56 参数化后重测；参数化前旧记录为 34m 14s）。
+- 五个 0.3.0 jar：`zhifalali_lib-0.3.0.jar` **226,394 B**、`zhifalali_fluid-0.3.0.jar` 2,847 B、`zhifalali_solid-0.3.0.jar` 2,854 B、`zhifalali_chem-0.3.0.jar` 2,846 B、`zhifalali_compat-0.3.0.jar` 2,867 B，均 < 600 KB；lib jar 资源含 `ig_voxel.png` 744 B。
+- 测试：**93 tests / 0 failures / 0 errors / 0 skipped**（M1 13 + M2 36 + M3 18 + M4 26）。
+- M4 无头自检（`:lib:runServer` + `ZHIFALALI_SELFTEST=m4`）：平世界 `selftest_flat` 无人值守通过（**12 checks / 0 failures / 3201 ms**，exit 0，`server.halt(false)` 自动退出）：`R1 levels [B=10]: full=1000u->10 cap/2=500u->5 oneLevel=100u->1 drop=1`、`R2 lake 16x16 [B=10]: level gap 0u (limit 100u), total 128000`、`R15 mesher [B=10]: side=10 levels=10 cube=6 shell3x3=12 multiPart=12 eightPart=48`、`R5 tint [B=10]: c=0.05 0xFF3665D2 c=0.10 0xFF3E6BD4 maxChannelDiff=8 light=4/9/15 bandQuads=4 bandForTop=0`；B=20 对应 8000→20、4000→10、400 降 1 级、gap 0u (limit 400u)、total 1024000、side=20 levels=20、bandForTop=1；`perf: 1000 active cells (0 after), avg 0.846 ms/tick over 12x20 ticks (wall 2.820 ms/tick, cpuTimed=true, limit 2.0 ms), total 4000000`；`forge roundtrip: block=zhifalali_lib:fluid_cell fluidType=zhifalali_lib:test_fluid amount=4000 c=0.05 T=900.0 light=5`；`selftest PASS (12 checks, 0 failures, 3201 ms)`。
 - 更新了 `docs/simulation-kernel.md`（M4 世界层/渲染/Forge 接线与测试）、`README.md`、`docs/modules.md` 与任务书 §9。
 
 ### 明确边界（0.3.0）
@@ -68,7 +70,7 @@
 
 ### 新增
 
-- `core/UnitScale`：按任务书 §17 配置化量纲——容量 `216,000·S³ u`、1 mB `216·S³ u`、`60·S` 级、每级 `3,600·S² u`，单位质量/汽化热/比热/熔化热等派生量随 `S` 计算；COMMON `engine.unitScale` 默认 1、不设硬上限，`S>=4` 时启动日志告警。`Units` 保留默认量纲的静态兼容入口，`Cell` 改走 `UnitScale`。
+- `core/UnitScale`：按任务书 §17（v1.56）配置化量纲——`B=unitBaseSide`（配置 10–60，默认 20，10 的倍数）与 `S=unitScale`（默认 1）派生 `L=B·S`、`V=L³=(B·S)³ u`、1 mB `V/1000 u`、级数 L、每级 `L² u`、结算阈值 `V/50 u`，单位质量/汽化热/比热/熔化热按参考体积 216,000 u 反比；COMMON `engine.unitBaseSide` 默认 20、`engine.unitScale` 默认 1，`L>=240` 时启动日志告警。`Units` 保留默认量纲（B=20,S=1）的静态兼容入口，`Cell` 改走 `UnitScale`。
 - `sim/PhaseCell`、`FluidCell`、`FluidDelta`：单格三相整数组分账；互斥的溶剂/溶质 id；带符号的权威增量；纯溶剂按 `u` 的相变原语（源相溶质不迁移，总 `u` 守恒）。只做记账，不含温度/潜热触发条件。
 - `sim/UpdateEngine`：R18 两拍协议，偶数 tick 只处理脏格并发包、奇数 tick 合并应用收件箱；每格独立方向位 `A` 只在真实发包时翻转；按方向保存有序批次；高液位向同溶剂低邻格发包，每格每拍总预算 `uPerLevel`、多个低邻格公平轮分；发送者即扣、下一奇数拍应用，波速 ≤1 格/2 tick；相邻不双计，总账含在途。
 - `sim/UpdateSnapshot`、`SimulationNbtCodec`：深拷贝不可变快照（三相、方向/批次 inbox、A、dirty、unitScale，不含全局 tick）；NBT 格式版本 1 的 `encode/decode`，恢复后按世界拍号继续处理在途包。`restore` 校验量纲。

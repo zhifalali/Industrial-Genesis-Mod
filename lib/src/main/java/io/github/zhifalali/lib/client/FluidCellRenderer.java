@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * R15/R5 客户端渲染：读取 FluidCellBlockEntity 的 u/c/T，按 60 级液柱网格绘制（1 级 = 1 px），
+ * R15/R5 客户端渲染：读取 FluidCellBlockEntity 的 u/c/T，按离散液柱网格绘制（L=B·S 级，1 级 = 1 px），
  * 逐格 tint；上方相邻格浓度差 &gt; 0.01 时在自由侧面补一条 2 px 窄界面带。
  */
 public class FluidCellRenderer implements BlockEntityRenderer<FluidCellBlockEntity> {
@@ -39,10 +39,11 @@ public class FluidCellRenderer implements BlockEntityRenderer<FluidCellBlockEnti
     @Override
     public void render(FluidCellBlockEntity be, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        int baseSide = Config.UNIT_BASE_SIDE.get();
         int scaleValue = Math.max(1, Config.UNIT_SCALE.get());
-        UnitScale scale = UnitScale.of(scaleValue);
+        UnitScale scale = UnitScale.ofBase(baseSide, scaleValue);
         int side = Math.toIntExact(scale.sideLength());
-        int topWidth = IGVoxel.topSizePx(scaleValue);
+        int topWidth = IGVoxel.topSizePx(scale);
         int level = FluidColumn.heightPx(scale, be.amountU());
         if (level <= 0) {
             return;

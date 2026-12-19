@@ -17,6 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VoxelMeshTest {
 
     private static final UnitScale SCALE = UnitScale.DEFAULT;
+    private static final UnitScale[] SCALES = {
+            UnitScale.ofBase(10, 1),
+            UnitScale.ofBase(10, 2),
+            UnitScale.ofBase(20, 1),
+            UnitScale.ofBase(20, 2),
+            UnitScale.ofBase(60, 1)
+    };
 
     @FunctionalInterface
     private interface MaterialFn {
@@ -120,41 +127,68 @@ class VoxelMeshTest {
     }
 
     @Test
-    void fluidColumnMatchesSixtyDiscreteLevels() {
-        assertEquals(5, FluidColumn.mesh(SCALE, 1).size());
-        assertEquals(13, FluidColumn.mesh(SCALE, 30).size());
-        assertEquals(25, FluidColumn.mesh(SCALE, 60).size());
-        assertTrue(FluidColumn.mesh(SCALE, 0).isEmpty());
-        for (int level = 1; level <= 60; level++) {
-            List<Quad> quads = FluidColumn.mesh(SCALE, level);
-            int bands = (level + 9) / 10;
-            assertEquals(4 * bands + 1, quads.size(), "level=" + level);
-            assertTrue(quads.stream().noneMatch(q -> q.axis() == 1 && q.sign() == -1), "底面应隐藏");
-            List<Quad> tops = quads.stream().filter(q -> q.axis() == 1 && q.sign() == 1).toList();
-            assertEquals(1, tops.size());
-            assertEquals(level, tops.get(0).plane());
-            assertEquals(60 * 60, tops.get(0).area()); // 60×60 顶面面积 3600
-            assertEquals(60, tops.get(0).width());
-            assertEquals(60, tops.get(0).height());
-            // 每个 quad 严格落在液面以下且分档正确
-            for (Quad q : quads) {
-                if (q.axis() == 0 || q.axis() == 2) {
-                    int low = minY(q);
-                    int high = low + yExtent(q);
-                    assertTrue(low >= 0 && high <= level, "level=" + level + " quad=" + q);
+    void fluidColumnMatchesEveryScaleDiscreteLevels() {
+        for (UnitScale scale : SCALES) {
+            int levels = Math.toIntExact(scale.levels());
+            int side = Math.toIntExact(scale.sideLength());
+            long cap = scale.cellCapacity();
+            long step = scale.uPerLevel();
+            assertEquals(5, FluidColumn.mesh(scale, 1).size(), scale.toString());
+            int fullBands = (levels + 9) / 10;
+            assertEquals(4 * fullBands + 1, FluidColumn.mesh(scale, levels).size(), scale.toString());
+            assertTrue(FluidColumn.mesh(scale, 0).isEmpty());
+            for (int level = 1; level <= levels; level++) {
+                List<Quad> quads = FluidColumn.mesh(scale, level);
+                int bands = (level + 9) / 10;
+                assertEquals(4 * bands + 1, quads.size(), "level=" + level + " " + scale);
+                assertTrue(quads.stream().noneMatch(q -> q.axis() == 1 && q.sign() == -1), "底面应隐藏");
+                List<Quad> tops = quads.stream().filter(q -> q.axis() == 1 && q.sign() == 1).toList();
+                assertEquals(1, tops.size());
+                assertEquals(level, tops.get(0).plane());
+                assertEquals(side * side, tops.get(0).area());
+                assertEquals(side, tops.get(0).width());
+                assertEquals(side, tops.get(0).height());
+                // 每个 quad 严格落在液面以下
+                for (Quad q : quads) {
+                    if (q.axis() == 0 || q.axis() == 2) {
+                        int low = minY(q);
+                        int high = low + yExtent(q);
+                        assertTrue(low >= 0 && high <= level, "level=" + level + " quad=" + q);
+                    }
                 }
             }
+            assertThrowsIllegal(() -> FluidColumn.mesh(scale, -1));
+            assertThrowsIllegal(() -> FluidColumn.mesh(scale, levels + 1));
+            assertEquals(levels, FluidColumn.heightPx(scale, cap), scale.toString());
+            assertEquals(levels - 1, FluidColumn.heightPx(scale, cap - step), scale.toString());
+            assertEquals(levels / 2, FluidColumn.heightPx(scale, cap / 2), scale.toString());
+            assertEquals(1, FluidColumn.heightPx(scale, step), scale.toString());
+            assertEquals(0, FluidColumn.heightPx(scale, step - 1), scale.toString());
+            assertEquals(levels / 2, FluidColumn.heightPx(scale, cap / 2), scale.toString());
+            assertEquals(FluidColumn.mesh(scale, (int) (cap / 2 / step)).size(),
+                    FluidColumn.meshForAmount(scale, cap / 2).size(), scale.toString());
+            assertEquals((levels + 9) / 10, IGVoxel.bandCount(scale), scale.toString());
         }
-        assertThrowsIllegal(() -> FluidColumn.mesh(SCALE, -1));
-        assertThrowsIllegal(() -> FluidColumn.mesh(SCALE, 61));
-        assertEquals(30, FluidColumn.heightPx(SCALE, 108_000));
-        assertEquals(29, FluidColumn.heightPx(SCALE, 108_000 - 3_600));
-        assertEquals(4, FluidColumn.heightPx(SCALE, 16_200));
-        assertEquals(10, FluidColumn.heightPx(SCALE, 37_800));
-        assertEquals(13, FluidColumn.meshForAmount(SCALE, 108_000).size());
         UnitScale doubled = UnitScale.of(2);
-        assertEquals(49, FluidColumn.mesh(doubled, 120).size());
-        assertEquals(60, IGVoxel.bandCount(10)); // sanity
+        assertEquals(40, doubled.levels());
+        assertEquals(17, FluidColumn.mesh(doubled, 40).size());
+    }
+
+    @Test
+    void defaultBaseTwentyExampleAmounts() {
+        // B=20,S=1：capacity 8000，20 级，每级 400 u。
+        assertEquals(20, SCALE.levels());
+        assertEquals(20, SCALE.sideLength());
+        assertEquals(10, FluidColumn.heightPx(SCALE, 4_000));
+        assertEquals(19, FluidColumn.heightPx(SCALE, 7_600));
+        assertEquals(1, FluidColumn.heightPx(SCALE, 400));
+        assertEquals(0, FluidColumn.heightPx(SCALE, 399));
+        int expectedTopBands = (10 + 9) / 10;
+        assertEquals(4 * expectedTopBands + 1, FluidColumn.meshForAmount(SCALE, 4_000).size());
+        UnitScale ten = UnitScale.ofBase(10, 1);
+        assertEquals(5, FluidColumn.heightPx(ten, 500)); // B=10,S=1：10 级，每级 100 u
+        assertEquals(9, FluidColumn.heightPx(ten, 900));
+        assertEquals(5, FluidColumn.mesh(ten, 10).size());
     }
 
     private static void assertThrowsIllegal(Runnable runnable) {
@@ -178,41 +212,48 @@ class VoxelMeshTest {
         FluidCell pure = FluidCell.pure(100_000);
         FluidCell c001 = FluidCell.of(100_000, Map.of("salt", 1000L));
         FluidCell c002 = FluidCell.of(100_000, Map.of("salt", 2010L)); // 0.0201 - 0.01 = 0.0101 > 0.01
-        assertNull(InterfaceBand.interfaceBand(pure, c001, SCALE, 30, GreedyMesher.SIDE_FACES));
-        assertNull(InterfaceBand.interfaceBand(pure, null, SCALE, 30, GreedyMesher.SIDE_FACES));
-        assertNull(InterfaceBand.interfaceBand(pure, FluidCell.empty(), SCALE, 30, GreedyMesher.SIDE_FACES));
-        assertNotNull(InterfaceBand.interfaceBand(c001, c002, SCALE, 30, GreedyMesher.SIDE_FACES));
+        int height = Math.toIntExact(SCALE.sideLength());
+        assertNull(InterfaceBand.interfaceBand(pure, c001, SCALE, height, GreedyMesher.SIDE_FACES));
+        assertNull(InterfaceBand.interfaceBand(pure, null, SCALE, height, GreedyMesher.SIDE_FACES));
+        assertNull(InterfaceBand.interfaceBand(pure, FluidCell.empty(), SCALE, height, GreedyMesher.SIDE_FACES));
+        assertNotNull(InterfaceBand.interfaceBand(c001, c002, SCALE, height, GreedyMesher.SIDE_FACES));
     }
 
     @Test
     void interfaceBandIsNarrowAndOnlyOnFreeSides() {
-        List<Quad> all = InterfaceBand.band(SCALE, 30, GreedyMesher.SIDE_FACES);
-        assertEquals(4, all.size());
-        for (Quad q : all) {
-            assertTrue(q.axis() != 1, "界面带不画顶/底盖");
-            assertTrue((q.faceBit() & GreedyMesher.SIDE_FACES) != 0);
-            assertEquals(2, yExtent(q), "界面带应窄于满格（2 px）");
-            int low = minY(q);
-            assertTrue(low >= 28 && low + yExtent(q) <= 30, "窄带应贴在界面下方: " + q);
-            assertEquals(120, q.area()); // 2×60 窄条，不是 60×60 满格
+        for (UnitScale scale : new UnitScale[]{UnitScale.ofBase(10, 1), UnitScale.ofBase(20, 1), UnitScale.of(2)}) {
+            int side = Math.toIntExact(scale.sideLength());
+            List<Quad> all = InterfaceBand.band(scale, side, GreedyMesher.SIDE_FACES);
+            assertEquals(4, all.size(), scale.toString());
+            for (Quad q : all) {
+                assertTrue(q.axis() != 1, "界面带不画顶/底盖");
+                assertTrue((q.faceBit() & GreedyMesher.SIDE_FACES) != 0);
+                assertEquals(2, yExtent(q), "界面带应窄于满格（2 px）");
+                int low = minY(q);
+                assertTrue(low >= side - 2 && low + yExtent(q) <= side, "窄带应贴在界面下方: " + q);
+                assertEquals(2 * side, q.area(), scale.toString());
+            }
+            // 只保留自由面掩码命中的方向
+            List<Quad> west = InterfaceBand.band(scale, side, GreedyMesher.FACE_WEST);
+            assertEquals(1, west.size());
+            assertEquals(GreedyMesher.FACE_WEST, west.get(0).faceBit());
+            List<Quad> northSouth = InterfaceBand.band(scale, side,
+                    GreedyMesher.FACE_NORTH | GreedyMesher.FACE_SOUTH);
+            assertEquals(2, northSouth.size());
+            // 自由面掩码里的上下方向会被忽略
+            assertEquals(4, InterfaceBand.band(scale, side, 63).size());
+            // 低液面厚度取 min(2, height)
+            List<Quad> thin = InterfaceBand.band(scale, 1, GreedyMesher.SIDE_FACES);
+            assertEquals(4, thin.size());
+            assertEquals(1, yExtent(thin.get(0)));
+            assertTrue(InterfaceBand.band(scale, 0, GreedyMesher.SIDE_FACES).isEmpty());
+            assertTrue(InterfaceBand.band(scale, -3, GreedyMesher.SIDE_FACES).isEmpty());
+            assertTrue(InterfaceBand.band(scale, side, 0).isEmpty());
         }
-        assertEquals(60, IGVoxel.BASE_SIDE_PX);
-        // 只保留自由面掩码命中的方向
-        List<Quad> west = InterfaceBand.band(SCALE, 30, GreedyMesher.FACE_WEST);
-        assertEquals(1, west.size());
-        assertEquals(GreedyMesher.FACE_WEST, west.get(0).faceBit());
-        List<Quad> northSouth = InterfaceBand.band(SCALE, 30,
-                GreedyMesher.FACE_NORTH | GreedyMesher.FACE_SOUTH);
-        assertEquals(2, northSouth.size());
-        // 自由面掩码里的上下方向会被忽略
-        assertEquals(4, InterfaceBand.band(SCALE, 30, 63).size());
-        // 低液面厚度取 min(2, height)
-        List<Quad> thin = InterfaceBand.band(SCALE, 1, GreedyMesher.SIDE_FACES);
-        assertEquals(4, thin.size());
-        assertEquals(1, yExtent(thin.get(0)));
-        assertTrue(InterfaceBand.band(SCALE, 0, GreedyMesher.SIDE_FACES).isEmpty());
-        assertTrue(InterfaceBand.band(SCALE, -3, GreedyMesher.SIDE_FACES).isEmpty());
-        assertTrue(InterfaceBand.band(SCALE, 30, 0).isEmpty());
+        // 贴图基础资产须 ≤32×32（R5 / §1 单文件上限）
+        assertEquals(30, IGVoxel.TOP_TEXTURE_PX);
+        assertEquals(30, IGVoxel.SIDE_TEXTURE_PX);
+        assertTrue(IGVoxel.BASE_TEXTURE_PX <= 32);
     }
 
     @Test
