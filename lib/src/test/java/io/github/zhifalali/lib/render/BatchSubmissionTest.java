@@ -196,6 +196,7 @@ class BatchSubmissionTest {
 
         SectionCollector band = new SectionCollector(4);
         band.addInterfaceBand(0, 0, 0, 20, GreedyMesher.SIDE_FACES, TINT, LIGHT, OVERLAY);
+        reset(target);
         assertEquals(geometry.band(20, GreedyMesher.SIDE_FACES).size(),
                 FluidBatchSubmitter.submit(geometry, band, target, 0, 0, 0));
         assertEquals(4L, target.sink.quads, "界面带条目提交的是缓存的窄带四侧面");

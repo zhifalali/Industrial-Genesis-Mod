@@ -30,8 +30,16 @@ public final class VertexWriter {
                                  int occludeWest, int occludeEast,
                                  int occludeNorth, int occludeSouth,
                                  boolean hideTop) {
-        int written = 0;
         int size = quads.size();
+        if (size == 0) {
+            return 0;
+        }
+        // 每格只求一次倒数并缓存同档位颜色，避免每个顶点重复除法、每个 quad 重复算明度。
+        float invTop = 1.0F / (float) topWidth;
+        float invSide = 1.0F / (float) sideHeight;
+        int cachedMaterial = -1;
+        int cachedBandColor = 0;
+        int written = 0;
         for (int i = 0; i < size; i++) {
             Quad q = quads.get(i);
             int axis = q.axis();
@@ -54,8 +62,20 @@ public final class VertexWriter {
                     continue;
                 }
             }
-            // 顶面统一 tint；侧面按每 10 级一档（quad.material 即档位）做 ±3% 明度阶梯。
-            int quadTint = axis == 1 ? tint : IGVoxel.bandColor(tint, q.material());
+            int quadTint;
+            if (axis == 1) {
+                quadTint = tint;
+            } else {
+                int material = q.material();
+                if (material == cachedMaterial) {
+                    quadTint = cachedBandColor;
+                } else {
+                    quadTint = IGVoxel.bandColor(tint, material);
+                    cachedMaterial = material;
+                    cachedBandColor = quadTint;
+                }
+            }
+            int plane = q.plane();
             int u0 = q.u0();
             int v0 = q.v0();
             int u1 = u0 + q.width();
@@ -66,67 +86,56 @@ public final class VertexWriter {
             float nx = axis == 0 ? sign : 0.0F;
             float ny = axis == 1 ? sign : 0.0F;
             float nz = axis == 2 ? sign : 0.0F;
-            if (standard) {
-                vertex(sink, axis, q.plane(), u0, v0, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u1, v0, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u1, v1, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u0, v1, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
+            if (axis == 0) {
+                // x=plane, y=u, z=v; tu=z/top, tv=1-y/side
+                float x = plane;
+                float tu0 = v0 * invTop;
+                float tu1 = v1 * invTop;
+                float tv0 = 1.0F - u0 * invSide;
+                float tv1 = 1.0F - u1 * invSide;
+                if (standard) {
+                    sink.vertex(x, u0, v0, quadTint, tu0, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u1, v0, quadTint, tu0, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u1, v1, quadTint, tu1, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u0, v1, quadTint, tu1, tv0, packedLight, packedOverlay, nx, ny, nz);
+                } else {
+                    sink.vertex(x, u0, v0, quadTint, tu0, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u0, v1, quadTint, tu1, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u1, v1, quadTint, tu1, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(x, u1, v0, quadTint, tu0, tv1, packedLight, packedOverlay, nx, ny, nz);
+                }
+            } else if (axis == 1) {
+                // x=u, y=plane, z=v; tu=u/top, tv=v/top
+                float y = plane;
+                float tu0 = u0 * invTop;
+                float tu1 = u1 * invTop;
+                float tv0 = v0 * invTop;
+                float tv1 = v1 * invTop;
+                if (standard) {
+                    sink.vertex(u0, y, v0, quadTint, tu0, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u1, y, v0, quadTint, tu1, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u1, y, v1, quadTint, tu1, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u0, y, v1, quadTint, tu0, tv1, packedLight, packedOverlay, nx, ny, nz);
+                } else {
+                    sink.vertex(u0, y, v0, quadTint, tu0, tv0, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u0, y, v1, quadTint, tu0, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u1, y, v1, quadTint, tu1, tv1, packedLight, packedOverlay, nx, ny, nz);
+                    sink.vertex(u1, y, v0, quadTint, tu1, tv0, packedLight, packedOverlay, nx, ny, nz);
+                }
             } else {
-                vertex(sink, axis, q.plane(), u0, v0, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u0, v1, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u1, v1, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
-                vertex(sink, axis, q.plane(), u1, v0, quadTint, packedLight, packedOverlay,
-                        nx, ny, nz, topWidth, sideHeight);
+                // x=u, y=v, z=plane; tu=u/top, tv=1-v/side；axis2 始终为标准绕序
+                float z = plane;
+                float tu0 = u0 * invTop;
+                float tu1 = u1 * invTop;
+                float tv0 = 1.0F - v0 * invSide;
+                float tv1 = 1.0F - v1 * invSide;
+                sink.vertex(u0, v0, z, quadTint, tu0, tv0, packedLight, packedOverlay, nx, ny, nz);
+                sink.vertex(u1, v0, z, quadTint, tu1, tv0, packedLight, packedOverlay, nx, ny, nz);
+                sink.vertex(u1, v1, z, quadTint, tu1, tv1, packedLight, packedOverlay, nx, ny, nz);
+                sink.vertex(u0, v1, z, quadTint, tu0, tv1, packedLight, packedOverlay, nx, ny, nz);
             }
             written++;
         }
         return written;
-    }
-
-    private static void vertex(VertexSink sink, int axis, int plane,
-                               int u, int v, int argb,
-                               int packedLight, int packedOverlay,
-                               float nx, float ny, float nz,
-                               int topWidth, int sideHeight) {
-        float xPx;
-        float yPx;
-        float zPx;
-        switch (axis) {
-            case 0 -> {
-                xPx = plane;
-                yPx = u;
-                zPx = v;
-            }
-            case 1 -> {
-                xPx = u;
-                yPx = plane;
-                zPx = v;
-            }
-            default -> {
-                xPx = u;
-                yPx = v;
-                zPx = plane;
-            }
-        }
-        float tu;
-        float tv;
-        if (axis == 1) {
-            tu = xPx / (float) topWidth;
-            tv = zPx / (float) topWidth;
-        } else if (axis == 0) {
-            tu = zPx / (float) topWidth;
-            tv = 1.0F - yPx / (float) sideHeight;
-        } else {
-            tu = xPx / (float) topWidth;
-            tv = 1.0F - yPx / (float) sideHeight;
-        }
-        sink.vertex(xPx, yPx, zPx, argb, tu, tv, packedLight, packedOverlay, nx, ny, nz);
     }
 }

@@ -48,6 +48,8 @@ public final class SectionCollector {
     private int[] occlSouth;
     private boolean[] hideTops;
     private long[] sectionKeys;
+    /** pass(1 bit) + sectionKey(63 bit) 合并主键，供排序无符号比较。 */
+    private long[] primaryKeys;
     private int[] order;
 
     public SectionCollector() {
@@ -80,6 +82,7 @@ public final class SectionCollector {
         this.occlSouth = new int[initialCapacity];
         this.hideTops = new boolean[initialCapacity];
         this.sectionKeys = new long[initialCapacity];
+        this.primaryKeys = new long[initialCapacity];
     }
 
     /** 区块 section 键：x/y/z 各右移 4 位后按 21 位有符号打包，同级 section 键相同。 */
@@ -133,6 +136,7 @@ public final class SectionCollector {
         occlSouth[i] = occludeSouth;
         hideTops[i] = hideTop;
         sectionKeys[i] = sectionKey(x, y, z);
+        primaryKeys[i] = sectionKeys[i];
         size = i + 1;
         return i;
     }
@@ -216,6 +220,7 @@ public final class SectionCollector {
         occlSouth[i] = 0;
         hideTops[i] = false;
         sectionKeys[i] = sectionKey(x, y, z);
+        primaryKeys[i] = sectionKeys[i] | Long.MIN_VALUE;
         size = i + 1;
         return i;
     }
@@ -391,19 +396,15 @@ public final class SectionCollector {
         occlSouth = Arrays.copyOf(occlSouth, newCapacity);
         hideTops = Arrays.copyOf(hideTops, newCapacity);
         sectionKeys = Arrays.copyOf(sectionKeys, newCapacity);
+        primaryKeys = Arrays.copyOf(primaryKeys, newCapacity);
         capacity = newCapacity;
     }
 
     private boolean less(int a, int b) {
-        int pa = passes[a];
-        int pb = passes[b];
-        if (pa != pb) {
-            return pa < pb;
-        }
-        long ka = sectionKeys[a];
-        long kb = sectionKeys[b];
+        long ka = primaryKeys[a];
+        long kb = primaryKeys[b];
         if (ka != kb) {
-            return ka < kb;
+            return Long.compareUnsigned(ka, kb) < 0;
         }
         int loda = lods[a];
         int lodb = lods[b];

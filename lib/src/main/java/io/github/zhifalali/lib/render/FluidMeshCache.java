@@ -3,7 +3,6 @@ package io.github.zhifalali.lib.render;
 import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.render.GreedyMesher.Quad;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -15,16 +14,14 @@ import java.util.Objects;
 public final class FluidMeshCache {
 
     private final UnitScale scale;
-    private final List<List<Quad>> byLevel;
+    private final List<Quad>[] byLevel;
     private long builds;
 
+    @SuppressWarnings("unchecked")
     public FluidMeshCache(UnitScale scale) {
         this.scale = Objects.requireNonNull(scale, "scale");
         int levels = Math.toIntExact(scale.levels());
-        this.byLevel = new ArrayList<>(levels + 1);
-        for (int i = 0; i <= levels; i++) {
-            byLevel.add(null);
-        }
+        this.byLevel = (List<Quad>[]) new List<?>[levels + 1];
     }
 
     public UnitScale scale() {
@@ -37,10 +34,10 @@ public final class FluidMeshCache {
         if (level < 0 || level > levels) {
             throw new IllegalArgumentException("level must be 0.." + levels + ", got " + level);
         }
-        List<Quad> cached = byLevel.get(level);
+        List<Quad> cached = byLevel[level];
         if (cached == null) {
             cached = FluidColumn.mesh(scale, level);
-            byLevel.set(level, cached);
+            byLevel[level] = cached;
             builds++;
         }
         return cached;
@@ -52,6 +49,6 @@ public final class FluidMeshCache {
     }
 
     public int levels() {
-        return byLevel.size() - 1;
+        return byLevel.length - 1;
     }
 }
