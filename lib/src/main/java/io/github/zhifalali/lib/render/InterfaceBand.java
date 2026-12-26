@@ -84,9 +84,17 @@ public final class InterfaceBand {
         if (above == null || above.amount() <= 0) {
             return null;
         }
-        double cBelow = FluidAppearance.concentration(below);
-        double cAbove = FluidAppearance.concentration(above);
-        if (!shouldDraw(cBelow, cAbove)) {
+        return interfaceBand(FluidAppearance.concentration(below),
+                FluidAppearance.concentration(above), scale, heightPx, freeSideMask);
+    }
+
+    /**
+     * 直接按两格浓度判定界面带（供 BE 渲染路径使用，不构造 FluidCell/Map）。
+     * 浓度差不超过 0.01 时返回 null，否则返回窄带网格。
+     */
+    public static List<Quad> interfaceBand(double belowConcentration, double aboveConcentration,
+                                           UnitScale scale, int heightPx, int freeSideMask) {
+        if (!shouldDraw(belowConcentration, aboveConcentration)) {
             return null;
         }
         return band(scale, heightPx, freeSideMask);

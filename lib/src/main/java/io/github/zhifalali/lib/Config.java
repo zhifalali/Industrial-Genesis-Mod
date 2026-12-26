@@ -32,6 +32,8 @@ public final class Config {
     public static final ForgeConfigSpec.DoubleValue EXPLOSION_SCALE;
     /** 是否允许爆炸破坏方块与掉落物品。 */
     public static final ForgeConfigSpec.BooleanValue GRIEFING;
+    /** R31 距离 LOD：是否按相机距离降低远处流体精细度（默认开启）。 */
+    public static final ForgeConfigSpec.BooleanValue LOD_ENABLED;
 
     static {
         final Pair<Config, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(Config::new);
@@ -48,6 +50,7 @@ public final class Config {
         GRAVITY_SCALE = INSTANCE.gravityScale;
         EXPLOSION_SCALE = INSTANCE.explosionScale;
         GRIEFING = INSTANCE.griefing;
+        LOD_ENABLED = INSTANCE.lodEnabled;
     }
 
     private final ForgeConfigSpec.IntValue unitBaseSide;
@@ -60,6 +63,7 @@ public final class Config {
     private final ForgeConfigSpec.DoubleValue gravityScale;
     private final ForgeConfigSpec.DoubleValue explosionScale;
     private final ForgeConfigSpec.BooleanValue griefing;
+    private final ForgeConfigSpec.BooleanValue lodEnabled;
 
     private Config(final ForgeConfigSpec.Builder builder) {
         builder.comment("zhifalali's Lib 通用设置").push("engine");
@@ -95,6 +99,11 @@ public final class Config {
                 .comment("爆炸是否破坏方块、掉落物品")
                 .define("griefing", true);
 
+        builder.pop();
+        builder.comment("R31 流体距离 LOD 设置").push("render");
+        this.lodEnabled = builder
+                .comment("是否按相机距离降低远处流体的模型精细度（默认开启）")
+                .define("lodEnabled", true);
         builder.pop();
     }
 }

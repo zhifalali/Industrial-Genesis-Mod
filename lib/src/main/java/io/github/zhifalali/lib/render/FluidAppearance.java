@@ -61,10 +61,31 @@ public final class FluidAppearance {
      */
     public static int tint(int baseArgb, double c, double temperatureK) {
         double cc = clamp01(c);
-        double[] hsb = rgbToHsb(baseArgb);
-        double s = hsb[1] * (1.0 - CONCENTRATION_STRENGTH * cc);
-        double v = hsb[2] + (1.0 - hsb[2]) * CONCENTRATION_STRENGTH * cc;
-        int rgb = hsbToRgb(hsb[0], clamp01(s), clamp01(v)) & 0x00FFFFFF;
+        // HSB 转换全部用原始局部变量完成，避免每格每帧分配 double[]（R31 热路径零分配）。
+        double rd = ((baseArgb >> 16) & 0xFF) / 255.0;
+        double gd = ((baseArgb >> 8) & 0xFF) / 255.0;
+        double bd = (baseArgb & 0xFF) / 255.0;
+        double max = Math.max(rd, Math.max(gd, bd));
+        double min = Math.min(rd, Math.min(gd, bd));
+        double d = max - min;
+        double h = 0.0;
+        if (d > 1e-12) {
+            if (max == rd) {
+                h = ((gd - bd) / d) % 6.0;
+            } else if (max == gd) {
+                h = ((bd - rd) / d) + 2.0;
+            } else {
+                h = ((rd - gd) / d) + 4.0;
+            }
+            h /= 6.0;
+            if (h < 0.0) {
+                h += 1.0;
+            }
+        }
+        double s0 = max <= 1e-12 ? 0.0 : d / max;
+        double s = s0 * (1.0 - CONCENTRATION_STRENGTH * cc);
+        double v = max + (1.0 - max) * CONCENTRATION_STRENGTH * cc;
+        int rgb = hsbToRgb(h, clamp01(s), clamp01(v)) & 0x00FFFFFF;
         double w = hotWeight(temperatureK);
         if (w > 0.0) {
             int glow = glowColor(temperatureK) & 0x00FFFFFF;
@@ -75,6 +96,11 @@ public final class FluidAppearance {
         }
         int alpha = (baseArgb >>> 24) & 0xFF;
         return (alpha << 24) | rgb;
+    }
+
+    /** 替换 ARGB 的 alpha 通道（R/G/B 保留）。 */
+    public static int withAlpha(int argb, int alpha) {
+        return (argb & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
 
     /** 高温色混合权重：<800K 为 0，800–2000K 线性升到 {@link #MAX_GLOW_WEIGHT}，之后保持。 */
@@ -135,31 +161,6 @@ public final class FluidAppearance {
             return 0.0;
         }
         return Math.max(0.0, Math.min(1.0, value));
-    }
-
-    private static double[] rgbToHsb(int argb) {
-        double r = ((argb >> 16) & 0xFF) / 255.0;
-        double g = ((argb >> 8) & 0xFF) / 255.0;
-        double b = (argb & 0xFF) / 255.0;
-        double max = Math.max(r, Math.max(g, b));
-        double min = Math.min(r, Math.min(g, b));
-        double d = max - min;
-        double h = 0.0;
-        if (d > 1e-12) {
-            if (max == r) {
-                h = ((g - b) / d) % 6.0;
-            } else if (max == g) {
-                h = ((b - r) / d) + 2.0;
-            } else {
-                h = ((r - g) / d) + 4.0;
-            }
-            h /= 6.0;
-            if (h < 0.0) {
-                h += 1.0;
-            }
-        }
-        double s = max <= 1e-12 ? 0.0 : d / max;
-        return new double[]{h, s, max};
     }
 
     private static int hsbToRgb(double h, double s, double v) {
