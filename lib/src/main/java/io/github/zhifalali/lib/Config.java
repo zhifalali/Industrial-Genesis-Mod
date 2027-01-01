@@ -34,6 +34,14 @@ public final class Config {
     public static final ForgeConfigSpec.BooleanValue GRIEFING;
     /** R31 距离 LOD：是否按相机距离降低远处流体精细度（默认开启）。 */
     public static final ForgeConfigSpec.BooleanValue LOD_ENABLED;
+    /** R3 溶液交换系数 k（默认 0.05）。 */
+    public static final ForgeConfigSpec.DoubleValue MIX_K;
+    /** R3 溶解/混合结算节拍，tick（默认 3，范围 2–5）。 */
+    public static final ForgeConfigSpec.IntValue SETTLEMENT_INTERVAL;
+    /** R3 相邻格交换节拍，tick（默认 10）。 */
+    public static final ForgeConfigSpec.IntValue EXCHANGE_INTERVAL;
+    /** R4.2 潜热转机械功比例 workFraction（默认 0.35）。 */
+    public static final ForgeConfigSpec.DoubleValue WORK_FRACTION;
 
     static {
         final Pair<Config, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(Config::new);
@@ -51,6 +59,10 @@ public final class Config {
         EXPLOSION_SCALE = INSTANCE.explosionScale;
         GRIEFING = INSTANCE.griefing;
         LOD_ENABLED = INSTANCE.lodEnabled;
+        MIX_K = INSTANCE.mixK;
+        SETTLEMENT_INTERVAL = INSTANCE.settlementInterval;
+        EXCHANGE_INTERVAL = INSTANCE.exchangeInterval;
+        WORK_FRACTION = INSTANCE.workFraction;
     }
 
     private final ForgeConfigSpec.IntValue unitBaseSide;
@@ -64,6 +76,10 @@ public final class Config {
     private final ForgeConfigSpec.DoubleValue explosionScale;
     private final ForgeConfigSpec.BooleanValue griefing;
     private final ForgeConfigSpec.BooleanValue lodEnabled;
+    private final ForgeConfigSpec.DoubleValue mixK;
+    private final ForgeConfigSpec.IntValue settlementInterval;
+    private final ForgeConfigSpec.IntValue exchangeInterval;
+    private final ForgeConfigSpec.DoubleValue workFraction;
 
     private Config(final ForgeConfigSpec.Builder builder) {
         builder.comment("zhifalali's Lib 通用设置").push("engine");
@@ -104,6 +120,20 @@ public final class Config {
         this.lodEnabled = builder
                 .comment("是否按相机距离降低远处流体的模型精细度（默认开启）")
                 .define("lodEnabled", true);
+        builder.pop();
+        builder.comment("M5 溶液混合与能量账本（R3/R4.2）").push("solution");
+        this.mixK = builder
+                .comment("R3 相邻格浓度差交换系数 k（0–1，默认 0.05）")
+                .defineInRange("mixK", 0.05D, 0.0D, 1.0D);
+        this.settlementInterval = builder
+                .comment("R3 溶解/混合结算节拍，tick（默认 3，范围 2–5）")
+                .defineInRange("settlementInterval", 3, 2, 5);
+        this.exchangeInterval = builder
+                .comment("R3 相邻格交换节拍，tick（默认 10）")
+                .defineInRange("exchangeInterval", 10, 1, 200);
+        this.workFraction = builder
+                .comment("R4.2 潜热转机械功比例 workFraction（0–1，默认 0.35）；余热回写格温度")
+                .defineInRange("workFraction", 0.35D, 0.0D, 1.0D);
         builder.pop();
     }
 }

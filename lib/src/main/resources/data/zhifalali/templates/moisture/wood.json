@@ -1,0 +1,16 @@
+{
+  "hardness_class": "soft",
+  "capacity": 0.4,
+  "init": 0.02,
+  "diffuse": 0.01,
+  "diffuse_interval": 10,
+  "downward": false,
+  "evap": 0.005,
+  "evap_interval": 20,
+  "merge_tolerance": 0.05,
+  "fluidize": {
+    "threshold": 0.35,
+    "product": "wood_slurry",
+    "fine_fraction": 0.5
+  }
+}

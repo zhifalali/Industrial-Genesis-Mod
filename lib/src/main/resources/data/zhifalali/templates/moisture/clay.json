@@ -1,0 +1,16 @@
+{
+  "hardness_class": "soft",
+  "capacity": 0.4,
+  "init": 0.04,
+  "diffuse": 0.015,
+  "diffuse_interval": 10,
+  "downward": true,
+  "evap": 0.004,
+  "evap_interval": 20,
+  "merge_tolerance": 0.04,
+  "fluidize": {
+    "threshold": 0.3,
+    "product": "clay_slurry",
+    "fine_fraction": 0.85
+  }
+}

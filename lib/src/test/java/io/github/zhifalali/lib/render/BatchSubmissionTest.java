@@ -117,6 +117,42 @@ class BatchSubmissionTest {
         target.sink.reset();
     }
 
+    /** 性能测量用的只计数 sink：不记录顶点属性，避免测试夹具开销计入提交耗时。 */
+    private static final class CountingSink implements VertexSink {
+        long vertices;
+        long quads;
+
+        @Override
+        public void setCellOrigin(float x, float y, float z, float pixelSize) {
+        }
+
+        @Override
+        public void vertex(float xPx, float yPx, float zPx, int argb, float u, float v,
+                           int packedLight, int packedOverlay, float nx, float ny, float nz) {
+            vertices++;
+            if ((vertices & 3L) == 0L) {
+                quads++;
+            }
+        }
+    }
+
+    private static final class CountingTarget implements FluidSubmitTarget {
+        final CountingSink sink = new CountingSink();
+        int acquires;
+        int releases;
+
+        @Override
+        public VertexSink acquire() {
+            acquires++;
+            return sink;
+        }
+
+        @Override
+        public void release() {
+            releases++;
+        }
+    }
+
     @Test
     void fullCellWritesExpectedQuadsVerticesAndVertexAttributes() {
         FluidGeometryCache geometry = new FluidGeometryCache(B20);
@@ -350,7 +386,7 @@ class BatchSubmissionTest {
     void thousandVisibleCellsSubmitWithinOneMillisecond() {
         FluidGeometryCache geometry = new FluidGeometryCache(B20);
         SectionCollector collector = new SectionCollector(1024);
-        RecordingTarget target = new RecordingTarget();
+        CountingTarget target = new CountingTarget();
 
         long written = 0L;
         int warmupFrames = 600;
@@ -360,34 +396,52 @@ class BatchSubmissionTest {
         }
         assertTrue(written > 0L);
         assertEquals(0, collector.size());
-        reset(target);
+        target.acquires = 0;
+        target.releases = 0;
+        target.sink.vertices = 0L;
+        target.sink.quads = 0L;
+
+        // 任务书 M21 验收口径是“CPU 提交 < 1 ms/帧”：优先用线程 CPU 时间，避免共享机器上
+        // 其它进程抢占造成的墙钟噪声；不支持时退回 nanoTime。sink 只计数。
+        java.lang.management.ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
+        boolean useCpuTime = threadBean.isCurrentThreadCpuTimeSupported();
+        if (useCpuTime && !threadBean.isThreadCpuTimeEnabled()) {
+            try {
+                threadBean.setThreadCpuTimeEnabled(true);
+            } catch (RuntimeException ex) {
+                useCpuTime = false;
+            }
+        }
 
         int measuredFrames = 120;
         long[] nanos = new long[measuredFrames];
         long totalQuads = 0L;
         for (int frame = 0; frame < measuredFrames; frame++) {
             fillThousand(collector);
-            long start = System.nanoTime();
+            long start = useCpuTime ? threadBean.getCurrentThreadCpuTime() : System.nanoTime();
             long quads = FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0);
-            long elapsed = System.nanoTime() - start;
+            long elapsed = (useCpuTime ? threadBean.getCurrentThreadCpuTime() : System.nanoTime()) - start;
             nanos[frame] = elapsed;
             totalQuads += quads;
             assertEquals(written, quads);
         }
         Arrays.sort(nanos);
         long median = nanos[measuredFrames / 2];
-        long mean = totalQuads / measuredFrames; // keep totalQuads used; timing mean computed below
+        long mean = totalQuads / measuredFrames;
         long sum = 0L;
         for (long n : nanos) {
             sum += n;
         }
         long avg = sum / measuredFrames;
         assertTrue(median < 1_000_000L,
-                "1000 可见格（B=20）纯 Java 提交中位耗时应 < 1 ms，实测 median="
+                "1000 可见格（B=20）纯 Java 提交中位 CPU 耗时应 < 1 ms（sink 只计数），实测 median="
                         + (median / 1_000_000.0) + " ms, avg=" + (avg / 1_000_000.0)
-                        + " ms, quads/frame=" + mean);
+                        + " ms, quads/frame=" + mean + ", cpuTime=" + useCpuTime);
         assertEquals(measuredFrames, target.acquires);
         assertEquals(measuredFrames, target.releases);
+        assertEquals(written * 4L * measuredFrames, target.sink.vertices,
+                "sink 累计写入的顶点数应与每帧 quad 数一致");
+        assertEquals(written * measuredFrames, target.sink.quads);
     }
 
     @Test
@@ -415,46 +469,53 @@ class BatchSubmissionTest {
         SectionCollector collector = new SectionCollector(4);
         RecordingTarget target = new RecordingTarget();
 
-        // band1 (2,2,2)：1px 占用向上取整为 2px 盒。
-        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_2, 1, 1, 1, 1, 0L,
-                TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
-        assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
-        assertEquals(2.0F, target.sink.lastY, 0.0001F, "band1：quantized height = 2px");
-        assertEquals(1.0F / 20.0F, target.sink.pixelSize, 0.0001F);
-
-        // band2 (5,5,5)：3px 占用 -> 5px。
+        // band1 (5,5,5)：3px 占用向上取整为 5px 盒。
         reset(target);
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_5, 1, 1, 1, 3, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
         assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
-        assertEquals(5.0F, target.sink.lastY, 0.0001F, "band2：quantized height = 5px");
+        assertEquals(5.0F, target.sink.lastY, 0.0001F, "band1：quantized height = 5px");
+        assertEquals(1.0F / 20.0F, target.sink.pixelSize, 0.0001F);
 
-        // band3 (10,5,10)：6px 占用 -> 10px。
+        // band2 (10,10,10)：1px 占用 -> 10px。
         reset(target);
-        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_10_5_10, 1, 1, 1, 6, 0L,
+        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_10, 1, 1, 1, 1, 0L,
+                TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
+        assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
+        assertEquals(10.0F, target.sink.lastY, 0.0001F, "band2：quantized height = 10px");
+
+        // band3 (20,10,20)：6px 占用 -> 10px；x 方向仍为格边长 20px。
+        reset(target);
+        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_20_10_20, 1, 1, 1, 6, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
         assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
         assertEquals(10.0F, target.sink.lastY, 0.0001F, "band3：quantized height = 10px");
         assertEquals(20.0F, target.sink.lastX, 0.0001F, "x 方向仍为格边长 20px");
 
-        // band4 (10,10,10)：1px 占用 -> 10px。
-        reset(target);
-        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_10, 1, 1, 1, 1, 0L,
-                TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
-        assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
-        assertEquals(10.0F, target.sink.lastY, 0.0001F);
-
-        // band6 (20,20,20)：1px 占用 -> 20px 整格高；hideTop 时顶面被剔除为 4 quads。
+        // band4 (20,20,20)：1px 占用 -> 20px 整格高；hideTop 时顶面被剔除为 4 quads。
         reset(target);
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_20, 1, 1, 1, 1, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
         assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
-        assertEquals(20.0F, target.sink.lastY, 0.0001F, "band6：1px 占用也显示一个完整 20px 单位");
+        assertEquals(20.0F, target.sink.lastY, 0.0001F, "band4：1px 占用也显示一个完整 20px 单位");
         reset(target);
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_20, 1, 1, 1, 1, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, true);
         assertEquals(4L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0),
                 "量化盒高 == 格边长时 hideTop 才剔除顶面");
+
+        // band5 (40s,40s,40s)：单格（组 1,1,1）时 1px 占用也向上取整为 40px 高，盒宽/深仍为 L=20px。
+        reset(target);
+        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_40, 1, 1, 1, 1, 0L,
+                TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
+        assertEquals(5L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0));
+        assertEquals(40.0F, target.sink.lastY, 0.0001F, "band5：单格 1px 占用显示 40px 单位");
+        assertEquals(20.0F, target.sink.lastX, 0.0001F, "单格盒 x 方向仍为格边长 20px");
+        reset(target);
+        collector.addFluidLod(0, 0, 0, DistanceLod.BAND_40, 1, 1, 1, 1, 0L,
+                TINT, LIGHT, OVERLAY, 0, 0, 0, 0, true);
+        assertEquals(4L, FluidBatchSubmitter.submit(geometry, collector, target, 0.0, 0.0, 0.0),
+                "40px 量化高度 >= 20px 格边长时 hideTop 剔除顶面");
     }
 
     @Test
@@ -463,7 +524,7 @@ class BatchSubmissionTest {
         SectionCollector collector = new SectionCollector(16);
         RecordingTarget target = new RecordingTarget();
 
-        // B20 band7 (40,40,40)：一组 2x2x2 格；只放 1 格非空也显示完整 40px 盒。
+        // B20 band5 (40,40,40)：一组 2x2x2 格；只放 1 格非空也显示完整 40px 盒。
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_40, 2, 2, 2, 7, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
         long written = FluidBatchSubmitter.submit(geometry, collector, target, 0.5, 0.5, 0.5);
@@ -509,7 +570,7 @@ class BatchSubmissionTest {
         SectionCollector collector = new SectionCollector(8);
         RecordingTarget target = new RecordingTarget();
 
-        // B=10,S=1 band5 = (20,10,20)：L=10，x/z 合并 2 格、y 不合并；盒尺寸 20 x 10 x 20 px。
+        // B=10,S=1 band3 = (20,10,20)：L=10，x/z 合并 2 格、y 不合并；盒尺寸 20 x 10 x 20 px。
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_20_10_20, 2, 1, 2, 3, 0L,
                 TINT, LIGHT, OVERLAY, 0, 0, 0, 0, false);
         collector.addFluidLod(1, 0, 1, DistanceLod.BAND_20_10_20, 2, 1, 2, 9, 0L,
@@ -540,7 +601,7 @@ class BatchSubmissionTest {
             }
         }
 
-        // B=60,S=1 band7 (40,40,40) 未超过边长 60：不合并，量化后是 60x40x60 的单格盒。
+        // B=60,S=1 band5 (40,40,40) 未超过边长 60：不合并，量化后是 60x40x60 的单格盒。
         FluidGeometryCache wide = new FluidGeometryCache(UnitScale.ofBase(60, 1));
         reset(target);
         collector.addFluidLod(0, 0, 0, DistanceLod.BAND_40, 1, 1, 1, 1, 0L,

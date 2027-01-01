@@ -6,6 +6,8 @@ import io.github.zhifalali.lib.chem.BondEnergyTable;
 import io.github.zhifalali.lib.chem.Element;
 import io.github.zhifalali.lib.chem.ElementTable;
 import io.github.zhifalali.lib.log.Log;
+import io.github.zhifalali.lib.solid.MaterialTemplate;
+import io.github.zhifalali.lib.solid.MaterialTemplateJson;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.Resource;
@@ -62,6 +64,11 @@ public final class DataLoader implements PreparableReloadListener {
         return snapshot.errors;
     }
 
+    /** §20 材料/含水量模板（{@code data/zhifalali/templates/moisture/<id>.json}，同名覆盖内置默认）。 */
+    public Map<String, MaterialTemplate> materialTemplates() {
+        return snapshot.materialTemplates;
+    }
+
     /** 当前快照（未加载完成时是空快照）。 */
     public Snapshot snapshot() {
         return snapshot;
@@ -89,6 +96,7 @@ public final class DataLoader implements PreparableReloadListener {
         List<ResourceLocation> elementIds = new ArrayList<>();
         List<ResourceLocation> substanceIds = new ArrayList<>();
         List<ResourceLocation> groupIds = new ArrayList<>();
+        List<ResourceLocation> templateIds = new ArrayList<>();
         ResourceLocation bondEnergyId = null;
         Map<ResourceLocation, Resource> byId = new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, Resource> entry : resources.entrySet()) {
@@ -109,6 +117,8 @@ public final class DataLoader implements PreparableReloadListener {
                 substanceIds.add(id);
             } else if (rel.startsWith("groups/")) {
                 groupIds.add(id);
+            } else if (rel.startsWith("templates/moisture/")) {
+                templateIds.add(id);
             } else if (rel.equals("bond_energy")) {
                 bondEnergyId = id;
             }
@@ -169,7 +179,24 @@ public final class DataLoader implements PreparableReloadListener {
                 errors.add("物质 " + id + ": " + e.getMessage());
             }
         }
-        return new Snapshot(elements, bondEnergies, groups, SubstanceRegistry.of(substances), errors);
+        Map<String, MaterialTemplate> templates = new LinkedHashMap<>();
+        for (ResourceLocation id : templateIds) {
+            JsonObject json = read(byId.get(id), id, errors);
+            if (json == null) {
+                continue;
+            }
+            String templateId = id.getPath();
+            int slash = templateId.lastIndexOf('/');
+            if (slash >= 0) {
+                templateId = templateId.substring(slash + 1);
+            }
+            try {
+                templates.put(templateId, MaterialTemplateJson.read(templateId, json));
+            } catch (RuntimeException e) {
+                errors.add("材料模板 " + id + ": " + e.getMessage());
+            }
+        }
+        return new Snapshot(elements, bondEnergies, groups, SubstanceRegistry.of(substances), errors, templates);
     }
 
     @Nullable
@@ -186,11 +213,16 @@ public final class DataLoader implements PreparableReloadListener {
     }
 
     public record Snapshot(ElementTable elements, BondEnergyTable bondEnergies, GroupRegistry groups,
-                           SubstanceRegistry registry, List<String> errors) {
+                           SubstanceRegistry registry, List<String> errors,
+                           Map<String, MaterialTemplate> materialTemplates) {
+
+        public Snapshot {
+            materialTemplates = materialTemplates == null ? Map.of() : Map.copyOf(materialTemplates);
+        }
 
         public static Snapshot empty() {
             return new Snapshot(ElementTable.EMPTY, BondEnergyTable.EMPTY, GroupRegistry.EMPTY,
-                    SubstanceRegistry.EMPTY, new ArrayList<>());
+                    SubstanceRegistry.EMPTY, new ArrayList<>(), Map.of());
         }
     }
 }

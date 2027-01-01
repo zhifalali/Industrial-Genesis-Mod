@@ -1,0 +1,16 @@
+{
+  "hardness_class": "soft",
+  "capacity": 0.3,
+  "init": 0.02,
+  "diffuse": 0.02,
+  "diffuse_interval": 10,
+  "downward": true,
+  "evap": 0.005,
+  "evap_interval": 20,
+  "merge_tolerance": 0.05,
+  "fluidize": {
+    "threshold": 0.25,
+    "product": "mud",
+    "fine_fraction": 0.7
+  }
+}

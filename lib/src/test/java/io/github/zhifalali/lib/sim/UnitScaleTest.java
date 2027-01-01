@@ -41,9 +41,9 @@ class UnitScaleTest {
         assertEquals(400, s.uPerLevel());
         assertEquals(160, s.drainThreshold());
         assertEquals(1_000_000.0 / 8_000.0, s.waterGramsPerU(), 1.0e-12);
-        assertEquals(10_460.0 * REFERENCE_VOLUME / 8_000.0, s.waterVaporizationKjPerU(), 1.0e-9);
+        assertEquals(10.46 * REFERENCE_VOLUME / 8_000.0, s.waterVaporizationKjPerU(), 1.0e-9);
         assertEquals(19.4 * REFERENCE_VOLUME / 8_000.0, s.waterHeatCapacityJPerUK(), 1.0e-12);
-        assertEquals(1_550.0 * REFERENCE_VOLUME / 8_000.0, s.waterFusionKjPerU(), 1.0e-9);
+        assertEquals(1.55 * REFERENCE_VOLUME / 8_000.0, s.waterFusionKjPerU(), 1.0e-9);
         assertFalse(s.requiresHighScaleWarning());
     }
 
@@ -59,9 +59,9 @@ class UnitScaleTest {
             assertEquals(capacity / 1_000L, s.uPerMb(), s.toString());
             assertEquals(capacity / 50L, s.drainThreshold(), s.toString());
             assertEquals(1_000_000.0 / capacity, s.waterGramsPerU(), 1.0e-12, s.toString());
-            assertEquals(10_460.0 * REFERENCE_VOLUME / capacity, s.waterVaporizationKjPerU(), 1.0e-9, s.toString());
+            assertEquals(10.46 * REFERENCE_VOLUME / capacity, s.waterVaporizationKjPerU(), 1.0e-9, s.toString());
             assertEquals(19.4 * REFERENCE_VOLUME / capacity, s.waterHeatCapacityJPerUK(), 1.0e-12, s.toString());
-            assertEquals(1_550.0 * REFERENCE_VOLUME / capacity, s.waterFusionKjPerU(), 1.0e-9, s.toString());
+            assertEquals(1.55 * REFERENCE_VOLUME / capacity, s.waterFusionKjPerU(), 1.0e-9, s.toString());
             assertEquals(side >= UnitScale.HIGH_SCALE_WARNING_SIDE, s.requiresHighScaleWarning(), s.toString());
         }
     }
@@ -77,9 +77,9 @@ class UnitScaleTest {
         assertEquals(100, ten.uPerLevel());
         assertEquals(20, ten.drainThreshold());
         assertEquals(1_000.0, ten.waterGramsPerU(), 1.0e-12);
-        assertEquals(10_460.0 * 216.0, ten.waterVaporizationKjPerU(), 1.0e-9);
+        assertEquals(10.46 * 216.0, ten.waterVaporizationKjPerU(), 1.0e-9);
         assertEquals(19.4 * 216.0, ten.waterHeatCapacityJPerUK(), 1.0e-12);
-        assertEquals(1_550.0 * 216.0, ten.waterFusionKjPerU(), 1.0e-9);
+        assertEquals(1.55 * 216.0, ten.waterFusionKjPerU(), 1.0e-9);
         assertFalse(ten.requiresHighScaleWarning());
     }
 
@@ -112,9 +112,9 @@ class UnitScaleTest {
         assertEquals(3_600, legacy.uPerLevel());
         assertEquals(4_320, legacy.drainThreshold());
         assertEquals(1_000_000.0 / 216_000.0, legacy.waterGramsPerU(), 1.0e-12);
-        assertEquals(10_460.0, legacy.waterVaporizationKjPerU(), 1.0e-9);
+        assertEquals(10.46, legacy.waterVaporizationKjPerU(), 1.0e-9);
         assertEquals(19.4, legacy.waterHeatCapacityJPerUK(), 1.0e-12);
-        assertEquals(1_550.0, legacy.waterFusionKjPerU(), 1.0e-9);
+        assertEquals(1.55, legacy.waterFusionKjPerU(), 1.0e-9);
     }
 
     @Test
@@ -128,7 +128,7 @@ class UnitScaleTest {
         assertEquals(1_600, two.uPerLevel());
         assertEquals(1_280, two.drainThreshold());
         assertEquals(1_000_000.0 / 64_000.0, two.waterGramsPerU(), 1.0e-12);
-        assertEquals(10_460.0 * REFERENCE_VOLUME / 64_000.0, two.waterVaporizationKjPerU(), 1.0e-9);
+        assertEquals(10.46 * REFERENCE_VOLUME / 64_000.0, two.waterVaporizationKjPerU(), 1.0e-9);
         assertFalse(two.requiresHighScaleWarning());
 
         UnitScale four = UnitScale.of(4);

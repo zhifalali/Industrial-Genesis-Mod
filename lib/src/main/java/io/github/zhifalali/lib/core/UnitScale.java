@@ -35,9 +35,9 @@ public final class UnitScale {
     /** 热物性基准体积（B=60、S=1 的 216,000 u）；基值按该体积给出，换 B/S 时按整格体积反比换算。 */
     private static final double REFERENCE_VOLUME = 216_000.0;
     private static final double WATER_GRAMS_PER_CELL = 1_000_000.0; // 1,000 kg
-    private static final double WATER_VAPORIZATION_KJ_REFERENCE = 10_460.0;
+    private static final double WATER_VAPORIZATION_KJ_REFERENCE = 10.46;
     private static final double WATER_HEAT_CAPACITY_J_REFERENCE = 19.4;
-    private static final double WATER_FUSION_KJ_REFERENCE = 1_550.0;
+    private static final double WATER_FUSION_KJ_REFERENCE = 1.55;
 
     private final int baseSide;
     private final int scale;

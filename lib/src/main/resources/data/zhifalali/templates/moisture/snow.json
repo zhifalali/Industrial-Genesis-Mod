@@ -1,0 +1,16 @@
+{
+  "hardness_class": "soft",
+  "capacity": 0.45,
+  "init": 0.01,
+  "diffuse": 0.02,
+  "diffuse_interval": 10,
+  "downward": false,
+  "evap": 0.02,
+  "evap_interval": 10,
+  "merge_tolerance": 0.05,
+  "fluidize": {
+    "threshold": 0.4,
+    "product": "snow_slurry",
+    "fine_fraction": 1
+  }
+}
