@@ -46,7 +46,7 @@ class SoftMaterialTest {
         w.setFixedSolid(pos, FixedSolid.full(SCALE, SolidComposition.of("clay", CAP), "fixed", 300.0D));
         ScoopResult limited = w.scoop(pos, ToolKind.SHOVEL, 50L);
         assertEquals(50L, limited.total());
-        assertEquals(CAP - 50L, (long) w.fixedSolid(pos).orElseThrow().voxelCount());
+        assertEquals(CAP - 50L, w.fixedSolid(pos).orElseThrow().voxelCount());
         CellPos stone = new CellPos(4, 5, 4);
         w.setFixedSolid(stone, FixedSolid.full(SCALE, SolidComposition.of("stone", CAP), "fixed", 300.0D));
         assertEquals(0L, w.scoop(stone, ToolKind.SHOVEL, 0L).total());

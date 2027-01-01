@@ -199,7 +199,7 @@ class UnitScaleTest {
 
     @Test
     void unitsConstantsFollowTheDefaultScale() {
-        assertEquals(UnitScale.DEFAULT.cellCapacity(), Units.CELL_CAPACITY);
+        assertEquals(Units.CELL_CAPACITY, UnitScale.DEFAULT.cellCapacity());
         assertEquals(8_000, Units.CELL_CAPACITY);
         assertEquals(8, Units.MB_TO_U);
         assertEquals(20, Units.RENDER_LEVELS);

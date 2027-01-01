@@ -7,14 +7,11 @@ import io.github.zhifalali.lib.world.ForgeWorldManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
-
-import javax.annotation.Nullable;
 
 /**
  * zhifalali's Lib —— 离散流体引擎入口。
@@ -32,11 +29,11 @@ public final class ZhifalaliLib {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    public ZhifalaliLib() {
-        final IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+    public ZhifalaliLib(FMLJavaModLoadingContext context) {
+        final IEventBus modBus = context.getModEventBus();
         modBus.addListener(this::commonSetup);
         ModFluids.register(modBus);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
         MinecraftForge.EVENT_BUS.addListener(M4Commands::onRegisterCommands);

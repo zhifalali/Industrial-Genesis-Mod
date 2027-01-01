@@ -15,22 +15,22 @@ class ChamberCellTest {
     private static final UnitScale SCALE = UnitScale.ofBase(20, 1);
     private static final long V = SCALE.cellCapacity();
 
-    private static FixedSolid plateFixed(UnitScale scale, String id) {
-        int side = Math.toIntExact(scale.sideLength());
+    private static FixedSolid plateFixed() {
+        int side = Math.toIntExact(SCALE.sideLength());
         int lower = side * 4 / 10;
         int thickness = Math.max(1, side / 10);
         VoxelMask mask = VoxelMask.builder(side)
                 .fillBox(0, lower, 0, side, lower + thickness, side)
                 .build();
-        return new FixedSolid(mask, SolidComposition.of(id, mask.bitCount()), id, 300.0D);
+        return new FixedSolid(mask, SolidComposition.of("stone", mask.bitCount()), "stone", 300.0D);
     }
 
-    private static FixedSolid oneLayerFixed(UnitScale scale, String id, int plateY) {
-        int side = Math.toIntExact(scale.sideLength());
+    private static FixedSolid oneLayerFixed(int plateY) {
+        int side = Math.toIntExact(SCALE.sideLength());
         VoxelMask mask = VoxelMask.builder(side)
                 .fillBox(0, plateY, 0, side, plateY + 1, side)
                 .build();
-        return new FixedSolid(mask, SolidComposition.of(id, mask.bitCount()), id, 300.0D);
+        return new FixedSolid(mask, SolidComposition.of("stone", mask.bitCount()), "stone", 300.0D);
     }
 
     @Test
@@ -57,7 +57,7 @@ class ChamberCellTest {
 
     @Test
     void thinPlateSeparatesChambersAndEnforcesChamberCapacity() {
-        FixedSolid fixed = plateFixed(SCALE, "stone");
+        FixedSolid fixed = plateFixed();
         ChamberCell cell = ChamberCell.empty(SCALE).withFixedSolid(fixed);
         assertEquals(2, cell.chamberCount());
         assertEquals(V * 4 / 10, cell.chamberCapacity(0));
@@ -88,7 +88,7 @@ class ChamberCellTest {
 
     @Test
     void removingPlateMergesChambersByComponentSum() {
-        FixedSolid fixed = plateFixed(SCALE, "stone");
+        FixedSolid fixed = plateFixed();
         ChamberCell cell = ChamberCell.empty(SCALE).withFixedSolid(fixed)
                 .addLiquid(1, "salt", 100L).addLiquid(1, "water", 50L)
                 .addLiquid(0, "water", 200L).addLiquid(0, "salt", 7L);
@@ -115,7 +115,7 @@ class ChamberCellTest {
     void singleVoxelHoleConnectsChambersAndConservesVolume() {
         int side = 20;
         int plateY = side / 2;
-        FixedSolid oneLayer = oneLayerFixed(SCALE, "stone", plateY);
+        FixedSolid oneLayer = oneLayerFixed(plateY);
         long solidBefore = oneLayer.voxelCount();
         ChamberCell cell = ChamberCell.empty(SCALE).withFixedSolid(oneLayer)
                 .addLiquid(1, "salt", 30L).addLiquid(1, "water", 70L)
@@ -139,7 +139,7 @@ class ChamberCellTest {
 
     @Test
     void addingPlateSplitsLiquidConservativelyAndDeterministically() {
-        FixedSolid fixed = plateFixed(SCALE, "stone");
+        FixedSolid fixed = plateFixed();
         ChamberCell original = ChamberCell.empty(SCALE).addLiquid(0, "salt", 800L).addLiquid(0, "water", 3200L);
         ChamberCell split = original.withFixedSolid(fixed);
         assertEquals(2, split.chamberCount());
@@ -154,7 +154,7 @@ class ChamberCellTest {
         assertTrue(split.liquid(1).total() <= split.chamberCapacity(1));
         assertEquals(4000L, split.totalLiquid());
         assertEquals(fixed.voxelCount() + 4000L, split.total());
-        assertEquals(split, original.withFixedSolid(plateFixed(SCALE, "stone")));
+        assertEquals(split, original.withFixedSolid(plateFixed()));
 
         ChamberCell merged = split.withoutFixedSolid();
         assertEquals(original.liquid(0), merged.liquid(0));
@@ -178,7 +178,7 @@ class ChamberCellTest {
         assertThrows(IllegalArgumentException.class, () -> ChamberCell.empty(SCALE)
                 .withFreeSolid(SolidComposition.of("sand", V)).addLiquid(0, "water", 1L));
 
-        FixedSolid plate = plateFixed(SCALE, "stone");
+        FixedSolid plate = plateFixed();
         ChamberCell plated = ChamberCell.empty(SCALE).withFixedSolid(plate)
                 .withFreeSolid(SolidComposition.of("sand", V / 2))
                 .addLiquid(0, "water", V * 4 / 10);

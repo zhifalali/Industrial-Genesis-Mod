@@ -8,12 +8,12 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.logging.LogUtils;
-import io.github.zhifalali.lib.block.FluidCellBlockEntity;
 import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.render.FluidAppearance;
 import io.github.zhifalali.lib.sim.CellPos;
 import io.github.zhifalali.lib.sim.FluidCell;
 import io.github.zhifalali.lib.solid.SolidComposition;
+import io.github.zhifalali.lib.solid.FixedSolid;
 import io.github.zhifalali.lib.world.ForgeWorldManager;
 import io.github.zhifalali.lib.world.ForgeWorldRuntime;
 import net.minecraft.commands.CommandSourceStack;
@@ -121,7 +121,7 @@ public final class M4Commands {
         }
         FluidCell liquid = rt.fluids().liquid(pos);
         SolidComposition free = rt.solids().freeSolid(pos);
-        long fixed = rt.solids().fixedSolid(pos).map(f -> f.voxelCount()).orElse(0);
+        long fixed = rt.solids().fixedSolid(pos).map(FixedSolid::voxelCount).orElse(0);
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "[zhifalali][M4] dump %d,%d,%d amount=%du solute=%du c=%.4f solvent=%s freeSolid=%du fixedVoxels=%d",
                 x, y, z, liquid.amount(), liquid.soluteTotal(), rt.concentration(pos),

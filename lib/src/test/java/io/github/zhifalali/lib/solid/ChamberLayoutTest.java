@@ -13,7 +13,7 @@ class ChamberLayoutTest {
 
     private static VoxelMask plate(int side) {
         int lower = side * 4 / 10;
-        int thickness = Math.max(1, side / 10);
+        int thickness = side / 10;
         return VoxelMask.builder(side).fillBox(0, lower, 0, side, lower + thickness, side).build();
     }
 

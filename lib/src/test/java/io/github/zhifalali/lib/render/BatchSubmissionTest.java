@@ -303,7 +303,7 @@ class BatchSubmissionTest {
         if (level >= 20 || ((x + z) % 7) != 0) {
             return 0L;
         }
-        return 1L + (long) ((x * 5 + z * 3) % 399);
+        return 1L + (((long) x * 5L + (long) z * 3L) % 399L);
     }
 
     private static void fillLake(SectionCollector collector) {

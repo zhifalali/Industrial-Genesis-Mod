@@ -2,6 +2,7 @@ package io.github.zhifalali.lib.solution;
 
 import io.github.zhifalali.lib.core.UnitScale;
 import io.github.zhifalali.lib.world.ChunkKey;
+import io.github.zhifalali.lib.world.FluidWorld;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.HashMap;

@@ -66,9 +66,9 @@ public final class M6Commands {
                                         .executes(M6Commands::dump))));
         var absorb = posArg("absorb", "fluidId", "units", M6Commands::absorb);
         var moisture = posOnly("moisture", M6Commands::moisture);
-        var evaporate = posArgSimple("evaporate", "units", M6Commands::evaporate);
-        var dry = posArgSimple("dry", "units", M6Commands::dry);
-        var squeeze = posArgSimple("squeeze", "units", M6Commands::squeeze);
+        var evaporate = posArgSimple("evaporate", M6Commands::evaporate);
+        var dry = posArgSimple("dry", M6Commands::dry);
+        var squeeze = posArgSimple("squeeze", M6Commands::squeeze);
         var scoop = posArg("scoop", "units", "tool", M6Commands::scoop);
         var fluidize = posOnly("fluidize", M6Commands::fluidize);
         var solidify = posOnly("solidify", M6Commands::solidify);
@@ -116,12 +116,12 @@ public final class M6Commands {
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> posArgSimple(
-            String name, String arg, com.mojang.brigadier.Command<CommandSourceStack> command) {
+            String name, com.mojang.brigadier.Command<CommandSourceStack> command) {
         return Commands.literal(name)
                 .then(Commands.argument("x", IntegerArgumentType.integer())
                         .then(Commands.argument("y", IntegerArgumentType.integer())
                                 .then(Commands.argument("z", IntegerArgumentType.integer())
-                                        .then(Commands.argument(arg, StringArgumentType.word())
+                                        .then(Commands.argument("units", StringArgumentType.word())
                                                 .executes(command)))));
     }
 
@@ -188,7 +188,7 @@ public final class M6Commands {
         return 1;
     }
 
-    private static int breakFixed(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private static int breakFixed(CommandContext<CommandSourceStack> ctx) {
         BlockPos pos = pos(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
@@ -211,7 +211,7 @@ public final class M6Commands {
         return 1;
     }
 
-    private static int dump(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private static int dump(CommandContext<CommandSourceStack> ctx) {
         BlockPos pos = pos(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
@@ -229,7 +229,7 @@ public final class M6Commands {
     private static int absorb(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         BlockPos pos = pos(ctx);
         String fluidId = StringArgumentType.getString(ctx, "fluidId");
-        long units = parseLong(ctx, "units");
+        long units = parseLong(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
         CellPos cp = cellPos(pos);
@@ -260,7 +260,7 @@ public final class M6Commands {
 
     private static int evaporate(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         BlockPos pos = pos(ctx);
-        long units = parseLong(ctx, "units");
+        long units = parseLong(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
         CellPos cp = cellPos(pos);
@@ -275,7 +275,7 @@ public final class M6Commands {
 
     private static int dry(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         BlockPos pos = pos(ctx);
-        long units = parseLong(ctx, "units");
+        long units = parseLong(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
         CellPos cp = cellPos(pos);
@@ -289,7 +289,7 @@ public final class M6Commands {
 
     private static int squeeze(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         BlockPos pos = pos(ctx);
-        long units = parseLong(ctx, "units");
+        long units = parseLong(ctx);
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
         CellPos cp = cellPos(pos);
@@ -304,7 +304,7 @@ public final class M6Commands {
 
     private static int scoop(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         BlockPos pos = pos(ctx);
-        long units = parseLong(ctx, "units");
+        long units = parseLong(ctx);
         ToolKind tool = ToolKind.parse(StringArgumentType.getString(ctx, "tool"));
         ServerLevel level = ctx.getSource().getLevel();
         ForgeWorldRuntime rt = ForgeWorldManager.runtime(level);
@@ -375,12 +375,12 @@ public final class M6Commands {
         return ok ? 1 : 0;
     }
 
-    private static long parseLong(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
-        String raw = StringArgumentType.getString(ctx, name);
+    private static long parseLong(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String raw = StringArgumentType.getString(ctx, "units");
         try {
             return Long.parseLong(raw);
         } catch (NumberFormatException e) {
-            throw new SimpleCommandExceptionType(Component.literal("[zhifalali][M6] " + name
+            throw new SimpleCommandExceptionType(Component.literal("[zhifalali][M6] units"
                     + " must be an integer, got " + raw)).create();
         }
     }

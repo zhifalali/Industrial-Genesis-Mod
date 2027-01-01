@@ -32,7 +32,7 @@ import java.util.concurrent.Executor;
  */
 public final class DataLoader implements PreparableReloadListener {
 
-    public static final ResourceLocation ROOT = new ResourceLocation("zhifalali", "data");
+    public static final ResourceLocation ROOT = ResourceLocation.fromNamespaceAndPath("zhifalali", "data");
     private static final String NS = "zhifalali";
     private static final String PREFIX = "data/";
     private static final DataLoader INSTANCE = new DataLoader();
@@ -109,7 +109,7 @@ public final class DataLoader implements PreparableReloadListener {
             if (rel.endsWith(".json")) {
                 rel = rel.substring(0, rel.length() - ".json".length());
             }
-            ResourceLocation id = new ResourceLocation(NS, PREFIX + NS + "/" + rel);
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(NS, PREFIX + NS + "/" + rel);
             byId.put(id, entry.getValue());
             if (rel.startsWith("elements/")) {
                 elementIds.add(id);

@@ -32,7 +32,7 @@ public final class FluidWorldData extends SavedData {
     }
 
     public static FluidWorldData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(FluidWorldData::load, () -> new FluidWorldData(), DATA_NAME);
+        return level.getDataStorage().computeIfAbsent(FluidWorldData::load, FluidWorldData::new, DATA_NAME);
     }
 
     public CompoundTag dimensions() {
@@ -40,6 +40,7 @@ public final class FluidWorldData extends SavedData {
     }
 
     @Override
+    @javax.annotation.Nonnull
     public CompoundTag save(CompoundTag tag) {
         tag.put("dimensions", root.getCompound("dimensions").copy());
         return tag;

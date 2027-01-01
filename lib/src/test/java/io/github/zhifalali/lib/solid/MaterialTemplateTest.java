@@ -15,9 +15,9 @@ class MaterialTemplateTest {
         assertTrue(table.template("dirt").isSoft());
         assertTrue(table.template("clay").isSoft());
         assertTrue(table.template("snow").isSoft());
-        assertTrue(table.hardnessClass("sand") == HardnessClass.SOFT);
-        assertTrue(table.hardnessClass("stone") == HardnessClass.HARD);
-        assertTrue(table.hardnessClass("iron") == HardnessClass.HARD);
+        assertSame(HardnessClass.SOFT, table.hardnessClass("sand"));
+        assertSame(HardnessClass.HARD, table.hardnessClass("stone"));
+        assertSame(HardnessClass.HARD, table.hardnessClass("iron"));
         assertFalse(table.template("stone").isFluidizable());
         assertTrue(table.template("gravel").isSoft());
         assertFalse(table.template("gravel").isFluidizable());
@@ -92,7 +92,7 @@ class MaterialTemplateTest {
         assertEquals(20L, a.amountOf("brine"));
         assertEquals(120L, a.total());
         assertEquals(80L, a.minus(LiquidAttributes.MOISTURE, 20L).moisture());
-        assertTrue(a.minus("brine", 20L).amountOf("brine") == 0L);
+        assertEquals(0L, a.minus("brine", 20L).amountOf("brine"));
         assertThrows(IllegalArgumentException.class, () -> a.minus("brine", 21L));
         assertTrue(LiquidAttributes.of("water", 0L).isEmpty());
         assertEquals("moisture", LiquidAttributes.MOISTURE);

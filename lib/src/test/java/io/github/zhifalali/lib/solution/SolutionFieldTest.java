@@ -18,8 +18,8 @@ class SolutionFieldTest {
     private static final UnitScale SCALE = UnitScale.ofBase(20, 1);
     private static final long CAP = SCALE.cellCapacity(); // 8000
 
-    private static FluidCell brine(long salt) {
-        return FluidCell.of(CAP, Map.of("salt", salt));
+    private static FluidCell brine() {
+        return FluidCell.of(CAP, Map.of("salt", 800L));
     }
 
     private static FluidWorld newWorld() {
@@ -34,12 +34,11 @@ class SolutionFieldTest {
     @Test
     void settlementIntervalGatesActiveSetAndExchangeIntervalGatesMixing() {
         FluidWorld world = newWorld();
-        FluidWorld worldRef = world;
         SolutionField field = new SolutionField(world);
         CellPos a = new CellPos(0, 0, 0);
         CellPos b = new CellPos(1, 0, 0);
-        place(worldRef, field, a, "water", brine(800));
-        place(worldRef, field, b, "water", FluidCell.pure(CAP));
+        place(world, field, a, "water", brine());
+        place(world, field, b, "water", FluidCell.pure(CAP));
         assertEquals(2, field.pendingCount());
         assertEquals(0, field.tick(1));
         assertEquals(0, field.tick(2));
@@ -69,7 +68,7 @@ class SolutionFieldTest {
         SolutionField field = new SolutionField(world);
         CellPos a = new CellPos(0, 0, 0);
         CellPos b = new CellPos(1, 0, 0);
-        place(world, field, a, "water", brine(800));
+        place(world, field, a, "water", brine());
         place(world, field, b, "oil", FluidCell.pure(CAP));
         assertEquals(0, field.tick(3));
         assertEquals(0, field.activeCount());
@@ -108,9 +107,9 @@ class SolutionFieldTest {
         CellPos a2 = new CellPos(1, 0, 0);
         CellPos b1 = new CellPos(0, 0, 10);
         CellPos b2 = new CellPos(1, 0, 10);
-        place(world, field, a1, "water", brine(800));
+        place(world, field, a1, "water", brine());
         place(world, field, a2, "water", FluidCell.pure(CAP));
-        place(world, field, b1, "water", brine(800));
+        place(world, field, b1, "water", brine());
         place(world, field, b2, "water", FluidCell.pure(CAP));
         assertEquals(1, field.tick(10));
         assertEquals(1, field.processedCells());
@@ -135,9 +134,9 @@ class SolutionFieldTest {
         CellPos nearB = new CellPos(1, 0, 0);
         CellPos farA = new CellPos(1000, 0, 0);
         CellPos farB = new CellPos(1001, 0, 0);
-        place(world, field, nearA, "water", brine(800));
+        place(world, field, nearA, "water", brine());
         place(world, field, nearB, "water", FluidCell.pure(CAP));
-        place(world, field, farA, "water", brine(800));
+        place(world, field, farA, "water", brine());
         place(world, field, farB, "water", FluidCell.pure(CAP));
         assertTrue(field.tick(2) >= 1);
         assertEquals(2, field.processedCells());
@@ -162,9 +161,9 @@ class SolutionFieldTest {
         CellPos a2 = new CellPos(1, 0, 0);
         CellPos b1 = new CellPos(0, 0, 10);
         CellPos b2 = new CellPos(1, 0, 10);
-        place(world, field, a1, "water", brine(800));
+        place(world, field, a1, "water", brine());
         place(world, field, a2, "water", FluidCell.pure(CAP));
-        place(world, field, b1, "water", brine(800));
+        place(world, field, b1, "water", brine());
         place(world, field, b2, "water", FluidCell.pure(CAP));
         assertEquals(2, field.tick(10));
         assertEquals(4, field.processedCells());
@@ -182,7 +181,7 @@ class SolutionFieldTest {
         SolutionField field = new SolutionField(world);
         CellPos a = new CellPos(0, 0, 0);
         CellPos b = new CellPos(1, 0, 0);
-        place(world, field, a, "water", brine(800));
+        place(world, field, a, "water", brine());
         place(world, field, b, "water", FluidCell.pure(CAP));
         for (int i = 1; i <= 500; i++) {
             field.tick(i * 10L);

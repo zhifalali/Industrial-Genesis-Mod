@@ -26,10 +26,6 @@ public final class ForgeWorldRuntime {
     private final SolidWorld solids;
     private final MaterialTable materials;
 
-    public ForgeWorldRuntime(UnitScale scale, int tickBudget, SolidView barriers) {
-        this(scale, tickBudget, barriers, MaterialTable.defaults());
-    }
-
     public ForgeWorldRuntime(UnitScale scale, int tickBudget, SolidView barriers, MaterialTable materials) {
         this.scale = Objects.requireNonNull(scale, "scale");
         Objects.requireNonNull(barriers, "barriers");

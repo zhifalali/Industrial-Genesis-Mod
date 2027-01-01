@@ -19,13 +19,13 @@ class SolutionMixerTest {
     private static final UnitScale SCALE = UnitScale.ofBase(20, 1);
     private static final long CAP = SCALE.cellCapacity(); // 8000
 
-    private static FluidCell brine(long amount, long salt) {
-        return FluidCell.of(amount, Map.of("salt", salt));
+    private static FluidCell brine() {
+        return FluidCell.of(CAP, Map.of("salt", 800L));
     }
 
     @Test
     void exchangeUsesVolumeFormulaAndConservesSolute() {
-        FluidCell first = brine(CAP, 800);
+        FluidCell first = brine();
         FluidCell second = FluidCell.pure(CAP);
         SolutionMixer.Exchange exchange = SolutionMixer.exchange(first, second, SolutionMixer.DEFAULT_K);
         assertEquals(400, exchange.volume());
@@ -39,7 +39,7 @@ class SolutionMixerTest {
 
     @Test
     void exchangeWithUnequalAmountsMatchesConcentrationDrivenFormula() {
-        FluidCell first = brine(CAP, 800);
+        FluidCell first = brine();
         FluidCell second = FluidCell.pure(CAP / 2);
         SolutionMixer.Exchange exchange = SolutionMixer.exchange(first, second, SolutionMixer.DEFAULT_K);
         // V = floor(0.05 * min(8000, 4000)) = 200; 盐转移 = floor(800 * 200 / 8000) = 20
@@ -52,8 +52,8 @@ class SolutionMixerTest {
 
     @Test
     void equalSolutionsEmptyCellsAndZeroKAreNoop() {
-        FluidCell a = brine(CAP, 800);
-        FluidCell b = brine(CAP, 800);
+        FluidCell a = brine();
+        FluidCell b = brine();
         assertSame(a, SolutionMixer.exchange(a, b, 0.05D).first());
         assertEquals(0, SolutionMixer.exchange(a, b, 0.05D).volume());
         assertEquals(0, SolutionMixer.exchange(a, FluidCell.pure(CAP), 0.0D).volume());
@@ -94,7 +94,7 @@ class SolutionMixerTest {
 
     @Test
     void halfExtractionPreservesBrineConcentrationWithinTwoPercent() {
-        FluidCell cell = brine(CAP, 800);
+        FluidCell cell = brine();
         double before = SolutionMixer.concentration(cell, "salt");
         FluidDelta extracted = SolutionMixer.extract(cell, CAP / 2);
         FluidCell remaining = cell.minus(extracted);
@@ -110,7 +110,7 @@ class SolutionMixerTest {
         FluidWorld world = new FluidWorld(SCALE, 2048);
         CellPos pos = new CellPos(0, 0, 0);
         world.newCell(pos, "water");
-        FluidCell initial = brine(CAP, 800);
+        FluidCell initial = brine();
         world.setLiquid(pos, initial);
         for (int i = 0; i < 100; i++) {
             FluidDelta extracted = world.extract(pos, CAP / 2);
@@ -126,7 +126,7 @@ class SolutionMixerTest {
 
     @Test
     void invalidInputsAreRejected() {
-        FluidCell cell = brine(CAP, 800);
+        FluidCell cell = brine();
         assertThrows(IllegalArgumentException.class, () -> SolutionMixer.exchange(cell, cell, -0.1D));
         assertThrows(IllegalArgumentException.class, () -> SolutionMixer.exchange(cell, cell, 1.01D));
         assertThrows(IllegalArgumentException.class, () -> SolutionMixer.exchange(cell, cell, Double.NaN));

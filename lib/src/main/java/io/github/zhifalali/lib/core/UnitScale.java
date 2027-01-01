@@ -57,7 +57,7 @@ public final class UnitScale {
         }
         this.baseSide = baseSide;
         this.scale = scale;
-        long side = Math.multiplyExact((long) baseSide, (long) scale);
+        long side = Math.multiplyExact(baseSide, (long) scale);
         long sideSquared = Math.multiplyExact(side, side);
         this.sideLength = side;
         this.levels = side;

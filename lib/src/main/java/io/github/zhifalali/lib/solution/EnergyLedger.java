@@ -43,21 +43,21 @@ public final class EnergyLedger {
         return workFraction;
     }
 
-    private static double requireNonNegativeFinite(String name, double value) {
+    private static double requireNonNegativeFinite(double value) {
         if (!Double.isFinite(value) || value < 0.0D) {
-            throw new IllegalArgumentException(name + " must be finite and >= 0, got " + value);
+            throw new IllegalArgumentException("value must be finite and >= 0, got " + value);
         }
         return value;
     }
 
     /** 记入外部热源/燃料/熔融显热输入 E_src。 */
     public void recordSource(double j) {
-        sourceJ += requireNonNegativeFinite("j", j);
+        sourceJ += requireNonNegativeFinite(j);
     }
 
     /** 气化消耗的能量转为蒸汽中的潜热 E_vap / E_latentStored（不改变 E_src 总量）。 */
     public void storeLatent(double j) {
-        latentStoredJ += requireNonNegativeFinite("j", j);
+        latentStoredJ += requireNonNegativeFinite(j);
     }
 
     /**
@@ -73,7 +73,7 @@ public final class EnergyLedger {
 
     /** 冷凝回流：从蒸汽潜热中释放最多 j 到 E_heat，返回实际释放量。 */
     public double releaseLatent(double j) {
-        requireNonNegativeFinite("j", j);
+        requireNonNegativeFinite(j);
         double released = Math.min(j, latentStoredJ);
         latentStoredJ -= released;
         heatJ += released;
@@ -83,12 +83,12 @@ public final class EnergyLedger {
 
     /** 显热/余热回写格 T（直接来自 E_src 的分配，或外部热源）。 */
     public void recordHeat(double j) {
-        heatJ += requireNonNegativeFinite("j", j);
+        heatJ += requireNonNegativeFinite(j);
     }
 
     /** 损耗/被拒绝的能量；计入守恒账的出口。 */
     public void recordRejected(double j) {
-        rejectedJ += requireNonNegativeFinite("j", j);
+        rejectedJ += requireNonNegativeFinite(j);
     }
 
     public double sourceJ() {

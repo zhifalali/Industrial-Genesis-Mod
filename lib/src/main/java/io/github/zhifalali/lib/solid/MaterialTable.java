@@ -64,13 +64,13 @@ public final class MaterialTable {
     private static Map<String, MaterialTemplate> defaultTemplates() {
         Map<String, MaterialTemplate> map = new LinkedHashMap<>();
         for (MaterialTemplate template : List.of(
-                soft("dirt", 0.30, 0.02, 0.02, 10, true, 0.005, 20, 0.05, 0.25, "mud", 0.70),
-                soft("clay", 0.40, 0.04, 0.015, 10, true, 0.004, 20, 0.04, 0.30, "clay_slurry", 0.85),
-                soft("sand", 0.25, 0.0, 0.03, 10, true, 0.010, 10, 0.03, 0.22, "sand_slurry", 0.95),
-                soft("gravel", 0.05, 0.0, 0.015, 10, true, 0.010, 10, 0.02, 0.0, "", 0.0),
-                soft("snow", 0.45, 0.01, 0.02, 10, false, 0.020, 10, 0.05, 0.40, "snow_slurry", 1.0),
-                soft("wood_chips", 0.40, 0.02, 0.01, 10, false, 0.005, 20, 0.05, 0.35, "wood_slurry", 0.50),
-                soft("wood", 0.40, 0.02, 0.01, 10, false, 0.005, 20, 0.05, 0.35, "wood_slurry", 0.50),
+                soft("dirt", 0.30, 0.02, 0.02, true, 0.005, 20, 0.05, 0.25, "mud", 0.70),
+                soft("clay", 0.40, 0.04, 0.015, true, 0.004, 20, 0.04, 0.30, "clay_slurry", 0.85),
+                soft("sand", 0.25, 0.0, 0.03, true, 0.010, 10, 0.03, 0.22, "sand_slurry", 0.95),
+                soft("gravel", 0.05, 0.0, 0.015, true, 0.010, 10, 0.02, 0.0, "", 0.0),
+                soft("snow", 0.45, 0.01, 0.02, false, 0.020, 10, 0.05, 0.40, "snow_slurry", 1.0),
+                soft("wood_chips", 0.40, 0.02, 0.01, false, 0.005, 20, 0.05, 0.35, "wood_slurry", 0.50),
+                soft("wood", 0.40, 0.02, 0.01, false, 0.005, 20, 0.05, 0.35, "wood_slurry", 0.50),
                 MaterialTemplate.hard("stone"),
                 MaterialTemplate.hard("iron"),
                 MaterialTemplate.hard("copper"),
@@ -82,9 +82,9 @@ public final class MaterialTable {
     }
 
     private static MaterialTemplate soft(String id, double capacity, double init, double diffuse,
-                                         int diffuseInterval, boolean downward, double evap, int evapInterval,
+                                         boolean downward, double evap, int evapInterval,
                                          double mergeTolerance, double threshold, String product, double fine) {
-        return new MaterialTemplate(id, HardnessClass.SOFT, capacity, init, diffuse, diffuseInterval, downward,
+        return new MaterialTemplate(id, HardnessClass.SOFT, capacity, init, diffuse, 10, downward,
                 evap, evapInterval, mergeTolerance, threshold, product, fine);
     }
 }
